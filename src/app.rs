@@ -2,7 +2,6 @@ use eframe::egui::{self, Align, Color32, FontId, Layout, RichText, Stroke, Vec2}
 
 const BG: Color32 = Color32::from_rgb(240, 242, 246);
 const SURFACE: Color32 = Color32::from_rgb(248, 247, 250);
-const RAISED: Color32 = Color32::from_rgb(234, 237, 244);
 const INK: Color32 = Color32::from_rgb(41, 42, 50);
 const MUTED: Color32 = Color32::from_rgb(105, 107, 118);
 const PRIMARY: Color32 = Color32::from_rgb(120, 101, 201);
@@ -92,7 +91,7 @@ impl CastDooApp {
             ui.label(RichText::new("Studio controls").size(16.0).strong().color(INK));
             ui.add_space(10.0);
             ui.horizontal(|ui| {
-                if ui.selectable_label(self.mic_on, if self.mic_on { "🎙 Mic on" } else { "Mic off" }).clicked() { self.mic_on = !self.mic_on; }
+                if ui.selectable_label(self.mic_on, if self.mic_on { "Mic on" } else { "Mic off" }).clicked() { self.mic_on = !self.mic_on; }
                 if ui.selectable_label(self.camera_on, if self.camera_on { "Camera on" } else { "Camera off" }).clicked() { self.camera_on = !self.camera_on; }
             });
             ui.add_space(8.0);
@@ -206,38 +205,26 @@ impl CastDooApp {
 }
 
 impl eframe::App for CastDooApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
         ctx.set_visuals(egui::Visuals::light());
-        let mut style = (*ctx.style()).clone();
+        let mut style = (*ctx.style_of(egui::Theme::Light)).clone();
         style.text_styles.insert(egui::TextStyle::Body, FontId::proportional(14.0));
         style.spacing.item_spacing = Vec2::new(8.0, 8.0);
         style.visuals.panel_fill = BG;
         style.visuals.window_fill = SURFACE;
         style.visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(10);
-        ctx.set_style(style);
+        ctx.set_style_of(egui::Theme::Light, style);
 
-        egui::TopBottomPanel::top("castdoo_header").frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin::symmetric(16, 12))).show(ctx, |ui| {
+        ui.vertical(|ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("CastDoo").size(21.0).strong().color(INK));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     ui.label(RichText::new(if self.live { "● Live" } else if self.recording { "● Recording" } else { "Studio ready" }).size(11.0).color(if self.live { RED } else if self.recording { GREEN } else { MUTED }));
                 });
             });
-        });
-
-        egui::TopBottomPanel::bottom("castdoo_navigation").frame(egui::Frame::new().fill(SURFACE).stroke(Stroke::new(1.0, Color32::from_rgb(218,220,228))).inner_margin(egui::Margin::symmetric(5, 8))).show(ctx, |ui| {
-            ui.horizontal(|ui| {
-                let tabs = [(Tab::Studio, "Studio"), (Tab::Scenes, "Scenes"), (Tab::Party, "Party"), (Tab::Chat, "Chat"), (Tab::More, "More")];
-                for (tab, label) in tabs {
-                    ui.allocate_ui_with_layout(Vec2::new(ui.available_width()/((5 - tabs_index(tab)) as f32), 48.0), Layout::top_down(Align::Center), |ui| {
-                        let selected = self.tab == tab;
-                        if ui.selectable_label(selected, RichText::new(format!("{}\n{}", icon, label)).size(11.0).color(if selected { PRIMARY } else { MUTED })).clicked() { self.tab = tab; }
-                    });
-                }
-            });
-        });
-
-        egui::CentralPanel::default().frame(egui::Frame::new().fill(BG).inner_margin(egui::Margin::symmetric(16, 10))).show(ctx, |ui| {
+            ui.add_space(8.0);
+            ui.separator();
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                 match self.tab {
                     Tab::Studio => self.studio(ui),
@@ -247,10 +234,21 @@ impl eframe::App for CastDooApp {
                     Tab::More => self.more(ui),
                 }
             });
+            ui.separator();
+            ui.horizontal(|ui| {
+                let tabs = [(Tab::Studio, "Studio"), (Tab::Scenes, "Scenes"), (Tab::Party, "Party"), (Tab::Chat, "Chat"), (Tab::More, "More")];
+                let width = ui.available_width() / 5.0;
+                for (tab, label) in tabs {
+                    ui.allocate_ui(Vec2::new(width, 44.0), |ui| {
+                        ui.with_layout(Layout::top_down(Align::Center), |ui| {
+                            let selected = self.tab == tab;
+                            if ui.selectable_label(selected, RichText::new(label).size(11.0).color(if selected { PRIMARY } else { MUTED })).clicked() {
+                                self.tab = tab;
+                            }
+                        });
+                    });
+                }
+            });
         });
     }
-}
-
-fn tabs_index(tab: Tab) -> usize {
-    match tab { Tab::Studio => 0, Tab::Scenes => 1, Tab::Party => 2, Tab::Chat => 3, Tab::More => 4 }
 }
