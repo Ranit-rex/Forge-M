@@ -23,6 +23,8 @@ pub struct CastDooApp {
     quality: usize,
     scene: usize,
     chat_text: String,
+    room_code: String,
+    notice: String,
     messages: Vec<String>,
 }
 
@@ -31,6 +33,7 @@ impl Default for CastDooApp {
         Self {
             tab: Tab::Studio, recording: false, live: false, mic_on: true,
             camera_on: false, quality: 1, scene: 0, chat_text: String::new(),
+            room_code: String::new(), notice: String::new(),
             messages: vec!["Welcome to your CastDoo workspace.".into()],
         }
     }
@@ -78,11 +81,12 @@ impl CastDooApp {
             ui.horizontal(|ui| {
                 let w = (ui.available_width() - 8.0) / 2.0;
                 let live_label = if self.live { "End live" } else { "Go live" };
-                if ui.add_sized([w, 46.0], egui::Button::new(RichText::new(live_label).strong().color(Color32::WHITE)).fill(if self.live { RED } else { PRIMARY })).clicked() { self.live = !self.live; }
+                if ui.add_sized([w, 46.0], egui::Button::new(RichText::new(live_label).strong().color(Color32::WHITE)).fill(if self.live { RED } else { PRIMARY })).clicked() { self.notice = "Live streaming engine is not connected yet; no stream was started.".into(); }
                 let rec_label = if self.recording { "Stop recording" } else { "Record" };
-                if ui.add_sized([w, 46.0], egui::Button::new(RichText::new(rec_label).strong().color(Color32::WHITE)).fill(if self.recording { RED } else { BLUE })).clicked() { self.recording = !self.recording; }
+                if ui.add_sized([w, 46.0], egui::Button::new(RichText::new(rec_label).strong().color(Color32::WHITE)).fill(if self.recording { RED } else { BLUE })).clicked() { self.notice = "Local recording engine is not connected yet; no recording was started.".into(); }
             });
         });
+        if !self.notice.is_empty() { ui.add_space(8.0); ui.label(RichText::new(&self.notice).size(11.0).color(RED)); }
         ui.add_space(12.0);
         self.card(ui, |ui| {
             ui.label(RichText::new("Studio controls").size(16.0).strong().color(INK));
@@ -154,16 +158,15 @@ impl CastDooApp {
             ui.label(RichText::new("Create a party room").size(16.0).strong().color(INK));
             ui.label(RichText::new("Start a voice room and invite your friends.").size(12.0).color(MUTED));
             ui.add_space(10.0);
-            let _ = Self::action_button(ui, "Create room", PRIMARY);
+            if Self::action_button(ui, "Create room", PRIMARY).clicked() { self.notice = "Party room service is not connected yet; no room was created.".into(); }
         });
         ui.add_space(10.0);
         self.card(ui, |ui| {
             ui.label(RichText::new("Join with room code").strong().color(INK));
             ui.add_space(8.0);
-            let mut code = String::new();
-            ui.add_sized([ui.available_width(), 40.0], egui::TextEdit::singleline(&mut code).hint_text("Enter room code"));
+            ui.add_sized([ui.available_width(), 40.0], egui::TextEdit::singleline(&mut self.room_code).hint_text("Enter room code"));
             ui.add_space(8.0);
-            let _ = Self::action_button(ui, "Join party", BLUE);
+            if Self::action_button(ui, "Join party", BLUE).clicked() { self.notice = "Party server service is not connected yet; no room was joined.".into(); }
             ui.label(RichText::new("Party server connection is not wired yet.").size(11.0).color(RED));
         });
     }
@@ -223,8 +226,8 @@ impl eframe::App for CastDooApp {
 
         egui::TopBottomPanel::bottom("castdoo_navigation").frame(egui::Frame::new().fill(SURFACE).stroke(Stroke::new(1.0, Color32::from_rgb(218,220,228))).inner_margin(egui::Margin::symmetric(5, 8))).show(ctx, |ui| {
             ui.horizontal(|ui| {
-                let tabs = [(Tab::Studio, "Studio", "◉"), (Tab::Scenes, "Scenes", "▦"), (Tab::Party, "Party", "◌"), (Tab::Chat, "Chat", "▤"), (Tab::More, "More", "•••")];
-                for (tab, label, icon) in tabs {
+                let tabs = [(Tab::Studio, "Studio"), (Tab::Scenes, "Scenes"), (Tab::Party, "Party"), (Tab::Chat, "Chat"), (Tab::More, "More")];
+                for (tab, label) in tabs {
                     ui.allocate_ui_with_layout(Vec2::new(ui.available_width()/((5 - tabs_index(tab)) as f32), 48.0), Layout::top_down(Align::Center), |ui| {
                         let selected = self.tab == tab;
                         if ui.selectable_label(selected, RichText::new(format!("{}\n{}", icon, label)).size(11.0).color(if selected { PRIMARY } else { MUTED })).clicked() { self.tab = tab; }
