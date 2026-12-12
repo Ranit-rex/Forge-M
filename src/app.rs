@@ -88,7 +88,7 @@ impl CastDooApp {
         });
         if !self.notice.is_empty() { ui.add_space(8.0); ui.label(RichText::new(&self.notice).size(11.0).color(RED)); }
         ui.add_space(12.0);
-        self.card(ui, |ui| {
+        Self::card(ui, |ui| {
             ui.label(RichText::new("Studio controls").size(16.0).strong().color(INK));
             ui.add_space(10.0);
             ui.horizontal(|ui| {
@@ -110,7 +110,7 @@ impl CastDooApp {
             });
         });
         ui.add_space(12.0);
-        self.card(ui, |ui| {
+        Self::card(ui, |ui| {
             ui.label(RichText::new("Current scene").size(16.0).strong().color(INK));
             ui.add_space(8.0);
             ui.horizontal_wrapped(|ui| {
@@ -120,7 +120,7 @@ impl CastDooApp {
             });
         });
         ui.add_space(12.0);
-        self.card(ui, |ui| {
+        Self::card(ui, |ui| {
             ui.label(RichText::new("Recording settings").size(16.0).strong().color(INK));
             ui.label(RichText::new("Local recording · MP4 · Save to device").size(12.0).color(MUTED));
             ui.add_space(6.0);
@@ -131,7 +131,7 @@ impl CastDooApp {
     fn scenes(&mut self, ui: &mut egui::Ui) {
         Self::heading(ui, "Scenes", "Set up the look of your stream");
         for (i, name) in ["Starting soon", "Gameplay", "Just chatting", "BRB"].iter().enumerate() {
-            self.card(ui, |ui| {
+            Self::card(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.vertical(|ui| {
                         ui.label(RichText::new(*name).strong().color(INK));
@@ -144,7 +144,7 @@ impl CastDooApp {
             });
             ui.add_space(8.0);
         }
-        self.card(ui, |ui| {
+        Self::card(ui, |ui| {
             ui.label(RichText::new("Scene editor").strong().color(INK));
             ui.label(RichText::new("Add camera, screen and overlay sources in the scene editor.").size(12.0).color(MUTED));
             ui.add_space(8.0);
@@ -154,14 +154,14 @@ impl CastDooApp {
 
     fn party(&mut self, ui: &mut egui::Ui) {
         Self::heading(ui, "Party", "Hang out with your community");
-        self.card(ui, |ui| {
+        Self::card(ui, |ui| {
             ui.label(RichText::new("Create a party room").size(16.0).strong().color(INK));
             ui.label(RichText::new("Start a voice room and invite your friends.").size(12.0).color(MUTED));
             ui.add_space(10.0);
             if Self::action_button(ui, "Create room", PRIMARY).clicked() { self.notice = "Party room service is not connected yet; no room was created.".into(); }
         });
         ui.add_space(10.0);
-        self.card(ui, |ui| {
+        Self::card(ui, |ui| {
             ui.label(RichText::new("Join with room code").strong().color(INK));
             ui.add_space(8.0);
             ui.add_sized([ui.available_width(), 40.0], egui::TextEdit::singleline(&mut self.room_code).hint_text("Enter room code"));
@@ -173,8 +173,9 @@ impl CastDooApp {
 
     fn chat(&mut self, ui: &mut egui::Ui) {
         Self::heading(ui, "Chat", "Messages and creator community");
-        self.card(ui, |ui| {
-            for msg in &self.messages { ui.label(RichText::new(msg).size(13.0).color(INK)); }
+        let messages = self.messages.clone();
+        Self::card(ui, |ui| {
+            for msg in &messages { ui.label(RichText::new(msg).size(13.0).color(INK)); }
             ui.separator();
             ui.horizontal(|ui| {
                 ui.add_sized([ui.available_width() - 64.0, 38.0], egui::TextEdit::singleline(&mut self.chat_text).hint_text("Write a message"));
@@ -195,7 +196,7 @@ impl CastDooApp {
             ("Settings", "Audio, video and app preferences"),
             ("Help and safety", "Support, report and block controls"),
         ] {
-            self.card(ui, |ui| {
+            Self::card(ui, |ui| {
                 ui.label(RichText::new(title).strong().color(INK));
                 ui.label(RichText::new(detail).size(12.0).color(MUTED));
             });
