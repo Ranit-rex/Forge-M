@@ -32,6 +32,19 @@ jobs:
         run: cargo test
       - name: Install cargo-apk
         run: cargo install cargo-apk --locked
+      - name: Create temporary CI signing key
+        shell: bash
+        run: |
+          key="$RUNNER_TEMP/forge-m-ci-release.jks"
+          keytool -genkeypair -v \
+            -keystore "$key" \
+            -storepass android \
+            -keypass android \
+            -alias forge-m-ci \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Forge M CI,O=Forge M,C=IN"
+          echo "CARGO_APK_RELEASE_KEYSTORE=$key" >> "$GITHUB_ENV"
+          echo "CARGO_APK_RELEASE_KEYSTORE_PASSWORD=android" >> "$GITHUB_ENV"
       - name: Build release APK
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
