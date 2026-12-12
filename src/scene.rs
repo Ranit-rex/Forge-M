@@ -409,7 +409,152 @@ pub fn hit_test(layers: &[SceneLayer], nx: f32, ny: f32) -> Option<&SceneLayer> 
     layers.iter().rev().find(|l| !l.locked && l.visible && nx>=l.x && nx<=l.x+l.width && ny>=l.y && ny<=l.y+l.height)
 }
 
-#[cfg(test)]
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransitionKind { Cut, Fade, Slide }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SceneTransition { pub kind: TransitionKind, pub duration_ms: u32 }
+impl SceneTransition { pub fn effective_ms(self) -> u32 { if self.kind == TransitionKind::Cut { 0 } else { self.duration_ms } } }
+pub fn normalize_transition(kind: Option<&str>, duration_ms: i32) -> SceneTransition {
+    let kind = match kind { Some("cut") => TransitionKind::Cut, Some("slide") => TransitionKind::Slide, _ => TransitionKind::Fade };
+    SceneTransition { kind, duration_ms: duration_ms.clamp(100, 2000) as u32 }
+}
+pub fn transition_progress(elapsed_ms: u64, duration_ms: i32) -> f32 {
+    if duration_ms <= 0 { return 1.0; }
+    let t = (elapsed_ms as f32 / duration_ms as f32).clamp(0.0, 1.0);
+    t*t*(3.0-2.0*t)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ScaleResult {
+    pub src_l:f32, pub src_t:f32, pub src_r:f32, pub src_b:f32,
+    pub dst_l:f32, pub dst_t:f32, pub dst_r:f32, pub dst_b:f32,
+}
+pub fn compute_scale(src_w:f32, src_h:f32, dst_l:f32, dst_t:f32, dst_r:f32, dst_b:f32, mode:&str) -> ScaleResult {
+    let dw=dst_r-dst_l; let dh=dst_b-dst_t;
+    let plain=ScaleResult{src_l:0.0,src_t:0.0,src_r:src_w,src_b:src_h,dst_l,dst_t,dst_r,dst_b};
+    if src_w<=0.0 || src_h<=0.0 || dw<=0.0 || dh<=0.0 { return plain; }
+    match mode {
+        SCALE_FIT => {
+            let scale=(dw/src_w).min(dh/src_h); let w=src_w*scale; let h=src_h*scale;
+            let l=dst_l+(dw-w)/2.0; let t=dst_t+(dh-h)/2.0;
+            ScaleResult{src_l:0.0,src_t:0.0,src_r:src_w,src_b:src_h,dst_l:l,dst_t:t,dst_r:l+w,dst_b:t+h}
+        },
+        SCALE_FILL => {
+            let scale=(dw/src_w).max(dh/src_h); let vw=dw/scale; let vh=dh/scale;
+            let l=(src_w-vw)/2.0; let t=(src_h-vh)/2.0;
+            ScaleResult{src_l:l,src_t:t,src_r:l+vw,src_b:t+vh,dst_l,dst_t,dst_r,dst_b}
+        },
+        _=>plain
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct SnapResult { pub x:f32, pub y:f32, pub guide_x:Option<f32>, pub guide_y:Option<f32> }
+pub fn snap_targets(others:&[SceneLayer], horizontal:bool, include_canvas:bool)->Vec<f32> {
+    let mut out=Vec::new();
+    if include_canvas { out.extend([0.0,0.5,1.0]); }
+    for layer in others.iter().filter(|l| l.visible) {
+        if horizontal { out.extend([layer.x,layer.x+layer.width/2.0,layer.x+layer.width]); }
+        else { out.extend([layer.y,layer.y+layer.height/2.0,layer.y+layer.height]); }
+    }
+    out
+}
+fn snap_axis(start:f32,size:f32,targets:&[f32],threshold:f32)->(f32,Option<f32>) {
+    let mut best_delta=0.0; let mut best_target=None; let mut best_abs=f32::MAX;
+    for target in targets {
+        for anchor in [start,start+size/2.0,start+size] {
+            let delta=*target-anchor; let distance=delta.abs();
+            if distance<=threshold && distance<best_abs { best_abs=distance; best_delta=delta; best_target=Some(*target); }
+        }
+    }
+    (start+best_delta,best_target)
+}
+pub fn snap_move(x:f32,y:f32,w:f32,h:f32,others:&[SceneLayer],threshold:f32,include_canvas:bool)->SnapResult {
+    let (sx,gx)=snap_axis(x,w,&snap_targets(others,true,include_canvas),threshold);
+    let (sy,gy)=snap_axis(y,h,&snap_targets(others,false,include_canvas),threshold);
+    SnapResult{x:sx.clamp(0.0,(1.0-w).max(0.0)),y:sy.clamp(0.0,(1.0-h).max(0.0)),guide_x:gx,guide_y:gy}
+}
+pub fn snap_value(value:f32,targets:&[f32],threshold:f32)->f32 {
+    targets.iter().copied().filter(|t|(*t-value).abs()<=threshold).min_by(|a,b|((a-value).abs()).total_cmp(&((b-value).abs()))).unwrap_or(value)
+}
+
+pub fn scene_video_uris(scene:Option<&SceneModel>)->std::collections::HashSet<String> {
+    scene.into_iter().flat_map(|s|s.layers.iter()).filter(|l|l.kind=="video"&&!l.text.trim().is_empty()).map(|l|l.text.clone()).collect()
+}
+pub fn all_video_uris(scenes:&[SceneModel])->std::collections::HashSet<String> {
+    scenes.iter().flat_map(|s|scene_video_uris(Some(s))).collect()
+}
+pub fn reset_graphic_settings(layer:&SceneLayer)->SceneLayer {
+    let mut out=reset_transform(layer);
+    out.locked=layer.kind=="screen"; out.visible=true; out.text_color="#FFFFFFFF".into();
+    out.font_family="sans-serif".into(); out.font_size_scale=1.0; out.loop_media=true;
+    out.fps=if layer.kind=="video" {0} else {5}; out.sound_volume=1.0; out.sound_muted=false;
+    out.auto_play=true; out.camera_facing="front".into(); out.chroma_key_enabled=false;
+    out.chroma_key_color="#00FF00".into(); out.chroma_key_threshold=0.22; out
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SceneTemplate { GameplayFacecam, JustChatting, StartingSoon, BeRightBack, FullScreen }
+impl SceneTemplate {
+    pub fn label(self)->&'static str { match self {Self::GameplayFacecam=>"Gameplay + facecam",Self::JustChatting=>"Just chatting",Self::StartingSoon=>"Starting soon",Self::BeRightBack=>"Be right back",Self::FullScreen=>"Full screen game"} }
+    pub fn hint(self)->&'static str { match self {Self::GameplayFacecam=>"Game capture with your camera in the corner",Self::JustChatting=>"Big camera with a title",Self::StartingSoon=>"Countdown-style title screen",Self::BeRightBack=>"Break screen",Self::FullScreen=>"Game capture only"} }
+}
+fn template_layer(id:u64,name:&str,kind:&str,text:&str,x:f32,y:f32,w:f32,h:f32,locked:bool)->SceneLayer {
+    SceneLayer {id,name:name.into(),kind:kind.into(),text:text.into(),x,y,width:w,height:h,locked,..SceneLayer::default()}
+}
+pub fn build_overlay_scene(scene_name:&str,title:&str,subtitle:&str,with_background:bool,existing:&[SceneModel])->SceneModel {
+    let mut ids=std::collections::HashSet::new();
+    let mut layers=Vec::new();
+    if with_background { layers.push(template_layer(fresh_id(&mut ids),"Gradient background","background",scene_name,0.0,0.0,1.0,1.0,true)); }
+    layers.push(template_layer(fresh_id(&mut ids),"Neon frame","frame","",0.025,0.04,0.95,0.92,false));
+    layers.push(template_layer(fresh_id(&mut ids),"Main title","text",title,0.10,0.40,0.80,0.16,false));
+    layers.push(template_layer(fresh_id(&mut ids),"Subtitle","text",subtitle,0.14,0.57,0.72,0.10,false));
+    let mut used:std::collections::HashSet<u64>=existing.iter().map(|s|s.id).collect();
+    SceneModel{id:fresh_id(&mut used),name:unique_name(Some(scene_name),"Scene",&existing.iter().map(|s|s.name.clone()).collect::<Vec<_>>()),layers}
+}
+pub fn build_template(template:SceneTemplate,existing:&[SceneModel])->SceneModel {
+    let mut used_scene_ids:std::collections::HashSet<u64>=existing.iter().map(|s|s.id).collect();
+    let id=fresh_id(&mut used_scene_ids);
+    let name=unique_name(Some(template.label()),"Scene",&existing.iter().map(|s|s.name.clone()).collect::<Vec<_>>());
+    match template {
+        SceneTemplate::StartingSoon=>build_overlay_scene(template.label(),"STREAM STARTING SOON","Thanks for waiting · We will be live shortly",true,existing),
+        SceneTemplate::BeRightBack=>build_overlay_scene(template.label(),"BE RIGHT BACK","Taking a short break · Stay tuned",true,existing),
+        SceneTemplate::GameplayFacecam=>{
+            let mut ids=std::collections::HashSet::new();
+            SceneModel{id,name,layers:vec![
+                template_layer(fresh_id(&mut ids),"Display Capture","screen","",0.0,0.0,1.0,1.0,true),
+                template_layer(fresh_id(&mut ids),"Facecam","camera","",0.70,0.64,0.27,0.32,false)]}
+        },
+        SceneTemplate::JustChatting=>{
+            let mut ids=std::collections::HashSet::new();
+            SceneModel{id,name: name.clone(),layers:vec![
+                template_layer(fresh_id(&mut ids),"Gradient background","background",&name,0.0,0.0,1.0,1.0,true),
+                template_layer(fresh_id(&mut ids),"Camera","camera","",0.04,0.12,0.56,0.76,false),
+                template_layer(fresh_id(&mut ids),"Title","text","JUST CHATTING",0.64,0.30,0.32,0.16,false),
+                template_layer(fresh_id(&mut ids),"Subtitle","text","Say hi in chat",0.64,0.48,0.32,0.10,false)]}
+        },
+        SceneTemplate::FullScreen=>{
+            let mut ids=std::collections::HashSet::new();
+            SceneModel{id,name,layers:vec![template_layer(fresh_id(&mut ids),"Display Capture","screen","",0.0,0.0,1.0,1.0,true)]}
+        }
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct UndoStack<T> { undo:Vec<T>, redo:Vec<T>, limit:usize }
+impl<T:Clone+PartialEq> UndoStack<T> {
+    pub fn new(limit:usize)->Self { Self{undo:Vec::new(),redo:Vec::new(),limit:limit.max(1)} }
+    pub fn can_undo(&self)->bool { !self.undo.is_empty() }
+    pub fn can_redo(&self)->bool { !self.redo.is_empty() }
+    pub fn undo_size(&self)->usize { self.undo.len() }
+    pub fn redo_size(&self)->usize { self.redo.len() }
+    pub fn commit(&mut self,before:T,after:T) { if before==after{return;} self.undo.push(before); if self.undo.len()>self.limit{self.undo.remove(0);} self.redo.clear(); }
+    pub fn undo(&mut self,current:T)->Option<T> { let previous=self.undo.pop()?; self.redo.push(current); if self.redo.len()>self.limit{self.redo.remove(0);} Some(previous) }
+    pub fn redo(&mut self,current:T)->Option<T> { let next=self.redo.pop()?; self.undo.push(current); if self.undo.len()>self.limit{self.undo.remove(0);} Some(next) }
+    pub fn clear(&mut self) { self.undo.clear(); self.redo.clear(); }
+}
+\n#[cfg(test)]
 mod tests {
     use super::*;
     #[test] fn existing_scene_json_keys_round_trip() {
