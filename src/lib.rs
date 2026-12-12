@@ -27,16 +27,18 @@ fn android_main(app: android_activity::AndroidApp) {
     });
 
     log::info!("Forge M Rust runtime started");
-    loop {
+    let mut running = true;
+    while running {
         app.poll_events(Some(Duration::from_millis(250)), |event| {
             if let PollEvent::Main(main_event) = event {
                 log::info!("Android lifecycle: {main_event:?}");
                 if matches!(main_event, MainEvent::Destroy) {
-                    return;
+                    running = false;
                 }
             }
         });
     }
+    log::info!("Forge M Rust runtime stopped cleanly");
 }
 
 #[cfg(test)]
