@@ -265,4 +265,23 @@ mod tests {
         assert_eq!(congestion_bitrate_limit(2_000_000),1_600_000);
         assert_eq!(congestion_bitrate_limit(500_000),600_000);
     }
+    #[test]
+    fn original_stream_service_actions_are_mapped_without_renaming() {
+        assert_eq!(StreamCommand::from_action(ACTION_START_STREAM),Some(StreamCommand::StartStream));
+        assert_eq!(StreamCommand::from_action(ACTION_START_STUDIO_PREVIEW),Some(StreamCommand::StartStudioPreview));
+        assert_eq!(StreamCommand::from_action(ACTION_APPLY_SCENE),Some(StreamCommand::ApplyScene));
+        assert_eq!(StreamCommand::from_action("unknown"),None);
+        assert_eq!(EXTRA_RESULT_DATA,"projection_result_data");
+        assert_eq!(EXTRA_ENDPOINT,"stream_endpoint");
+    }
+    #[test]
+    fn stream_request_audio_and_color_values_use_original_limits() {
+        let live=StreamRequest::for_live(100,5000,10,50_000_000);
+        assert_eq!(live,StreamRequest{width:320,height:3840,fps:24,bitrate_bps:35_000_000});
+        let local=StreamRequest::for_local_recording(1280,720,30,500_000);
+        assert_eq!(local.bitrate_bps,1_000_000);
+        assert_eq!(AudioMix::normalized(4.0,-1.0),AudioMix{microphone_gain:2.0,game_gain:0.0});
+        assert_eq!(ColorTuning::normalized(0.2,2.0,3.0,-1.0),ColorTuning{brightness:0.8,contrast:1.4,saturation:2.0,sharpness:0.0});
+    }
+
 }
