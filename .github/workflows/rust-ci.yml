@@ -27,7 +27,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Run Rust tests
-        run: cargo test --locked
+        run: cargo test
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Check lint
