@@ -52,14 +52,15 @@ jobs:
       - name: Verify single APK output
         shell: bash
         run: |
-          mapfile -t apks < <(find target -type f -name '*.apk' -print)
-          if [ "${#apks[@]}" -ne 1 ]; then
-            printf 'Expected exactly one APK, found %s\\n' "${#apks[@]}"
-            printf '%s\\n' "${apks[@]}"
+          apk="target/release/apk/forge_m_native.apk"
+          if [ ! -f "$apk" ]; then
+            echo "Final aligned APK not found at $apk"
+            find target -type f -name '*.apk' -print
             exit 1
           fi
           mkdir -p dist
-          cp "${apks[0]}" dist/Forge-M-universal-arm64.apk
+          cp "$apk" dist/Forge-M-universal-arm64.apk
+          test "$(find dist -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 1
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
