@@ -40,7 +40,7 @@ impl Default for CastDooApp {
 }
 
 impl CastDooApp {
-    fn card<R>(&self, ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
         egui::Frame::new().fill(SURFACE).stroke(Stroke::new(1.0, Color32::from_rgb(218,220,228)))
             .corner_radius(egui::CornerRadius::same(18)).inner_margin(14.0).show(ui, add).inner
     }
@@ -60,7 +60,7 @@ impl CastDooApp {
 
     fn studio(&mut self, ui: &mut egui::Ui) {
         Self::heading(ui, "Studio", "Your creator workspace");
-        self.card(ui, |ui| {
+        Self::card(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(RichText::new("STREAM PREVIEW").size(10.0).strong().color(Color32::from_rgb(190,194,207)));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
