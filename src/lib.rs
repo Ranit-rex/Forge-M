@@ -7,6 +7,7 @@
 pub mod app;
 pub mod auth;
 pub mod chat;
+pub mod chat_crypto;
 pub mod design_tokens;
 pub mod motion;
 pub mod navigation;
