@@ -554,7 +554,8 @@ impl<T:Clone+PartialEq> UndoStack<T> {
     pub fn redo(&mut self,current:T)->Option<T> { let next=self.redo.pop()?; self.undo.push(current); if self.undo.len()>self.limit{self.undo.remove(0);} Some(next) }
     pub fn clear(&mut self) { self.undo.clear(); self.redo.clear(); }
 }
-\n#[cfg(test)]
+
+#[cfg(test)]
 mod tests {
     use super::*;
     #[test] fn existing_scene_json_keys_round_trip() {
