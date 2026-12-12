@@ -1,0 +1,34 @@
+name: Rust Migration Checks
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'src/**'
+      - 'rust-toolchain.toml'
+      - '.github/workflows/rust-ci.yml'
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run Rust tests
+        run: cargo test --locked
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Check lint
+        run: cargo clippy --all-targets -- -D warnings
