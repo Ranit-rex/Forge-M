@@ -42,9 +42,9 @@ pub struct SignupInput<'a> {
 
 pub fn password_is_valid(value:&str)->bool {
     value.chars().count()>=8
-        && value.chars().any(char::is_uppercase)
-        && value.chars().any(char::is_lowercase)
-        && value.chars().any(char::is_ascii_digit)
+        && value.chars().any(|c| c.is_uppercase())
+        && value.chars().any(|c| c.is_lowercase())
+        && value.chars().any(|c| c.is_ascii_digit())
 }
 pub fn username_is_valid(value:&str)->bool {
     let n=value.chars().count();
