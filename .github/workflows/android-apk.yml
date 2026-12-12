@@ -2,14 +2,10 @@ name: Rust Android APK
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'Cargo.toml'
-      - 'src/**'
-      - '.cargo/**'
-      - 'rust-toolchain.toml'
-      - '.github/workflows/android-apk.yml'
+
+concurrency:
+  group: forge-m-release-apk
+  cancel-in-progress: true
 
 permissions:
   contents: read
