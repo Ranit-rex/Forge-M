@@ -170,7 +170,13 @@ impl EngineSnapshot {
     pub fn recording_started(&mut self) {
         self.recording = true;
         self.recording_paused = false;
-        self.phase = if self.streaming { EnginePhase::LiveAndRecording } else { EnginePhase::Recording };
+        // Recording may begin while RTMP is still connecting. Preserve that phase so
+        // connection_succeeded() can complete and then expose LiveAndRecording.
+        if self.streaming {
+            self.phase = EnginePhase::LiveAndRecording;
+        } else if self.phase != EnginePhase::Connecting && self.phase != EnginePhase::Reconnecting {
+            self.phase = EnginePhase::Recording;
+        }
         self.status = if self.streaming { "Recording locally".into() } else { "Recording screen locally".into() };
     }
     pub fn recording_paused(&mut self, paused: bool) -> Result<(), &'static str> {
