@@ -92,10 +92,10 @@ fn change<F>(convos:&[ChatConvo],id:&str,f:F)->Vec<ChatConvo> where F:Fn(&ChatCo
 pub fn ensure_convo(convos:&[ChatConvo],contact:&ChatContact)->Vec<ChatConvo> {
     if convos.iter().any(|c|c.id==contact.id){convos.to_vec()}else{let mut out=convos.to_vec();out.push(ChatConvo::new(&contact.id,&contact.name));out}
 }
-pub fn ensure_group_convo(convos:&[ChatConvo],group_id:&str,name:&str,members:&[String],owner_id:&str)->Vec<ChatConvo> {
+fn distinct_members(members:&[String])->Vec<String> {\n    let mut seen=HashSet::new();members.iter().filter(|m|seen.insert((*m).clone())).cloned().collect()\n}\npub fn ensure_group_convo(convos:&[ChatConvo],group_id:&str,name:&str,members:&[String],owner_id:&str)->Vec<ChatConvo> {
     if convos.iter().any(|c|c.id==group_id){
-        change(convos,group_id,|c|{let mut n=c.clone();if !name.is_empty(){n.name=name.into();}n.is_group=true;n.members=members.iter().cloned().collect::<HashSet<_>>().into_iter().collect();if !owner_id.is_empty(){n.owner_id=owner_id.into();}n})
-    }else{let mut c=ChatConvo::new(group_id,name);c.is_group=true;c.members=members.iter().cloned().collect::<HashSet<_>>().into_iter().collect();c.owner_id=owner_id.into();let mut out=convos.to_vec();out.push(c);out}
+        change(convos,group_id,|c|{let mut n=c.clone();if !name.is_empty(){n.name=name.into();}n.is_group=true;n.members=distinct_members(members);if !owner_id.is_empty(){n.owner_id=owner_id.into();}n})
+    }else{let mut c=ChatConvo::new(group_id,name);c.is_group=true;c.members=distinct_members(members);c.owner_id=owner_id.into();let mut out=convos.to_vec();out.push(c);out}
 }
 pub fn next_message_id(convo:Option<&ChatConvo>,now:i64)->u64 {
     now.max(convo.and_then(|c|c.messages.iter().map(|m|m.id).max()).unwrap_or(0) as i64+1).max(1) as u64
