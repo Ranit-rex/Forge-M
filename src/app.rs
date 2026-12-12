@@ -19,6 +19,16 @@ pub struct CastDooApp {
     notice: String,
     party_code: String,
     ai_enabled: bool,
+    promo_index: usize,
+    checklist: [bool; 4],
+    next_stream: String,
+    friends: Vec<String>,
+    recent_chats: Vec<(String, String, u32)>,
+    xp: u32,
+    streak: u32,
+    videos_saved: u32,
+    recordings_week: u32,
+    storage_gb: f32,
 }
 
 impl Default for CastDooApp {
@@ -34,6 +44,16 @@ impl Default for CastDooApp {
             notice: String::new(),
             party_code: String::new(),
             ai_enabled: true,
+            promo_index: 0,
+            checklist: [false; 4],
+            next_stream: String::new(),
+            friends: Vec::new(),
+            recent_chats: Vec::new(),
+            xp: 0,
+            streak: 0,
+            videos_saved: 0,
+            recordings_week: 0,
+            storage_gb: 0.0,
         }
     }
 }
