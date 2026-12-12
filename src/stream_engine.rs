@@ -18,6 +18,68 @@ pub const ACTION_CHANGE_CAPTURE_SOURCE: &str = "app.streamforge.CHANGE_CAPTURE_S
 pub const ACTION_TOGGLE_MIC: &str = "app.streamforge.TOGGLE_MIC";
 pub const ACTION_SET_LIVE_BITRATE: &str = "app.streamforge.SET_LIVE_BITRATE";
 pub const ACTION_UPDATE_AUDIO_MIX: &str = "app.streamforge.UPDATE_AUDIO_MIX";
+pub const EXTRA_SCENE_INDEX: &str = "scene_index";
+pub const EXTRA_SCENE_JSON: &str = "scene_json";
+pub const EXTRA_PREVIEW_GENERATION: &str = "preview_surface_generation";
+pub const EXTRA_MIC_GAIN: &str = "audio_mic_gain";
+pub const EXTRA_GAME_GAIN: &str = "audio_game_gain";
+pub const EXTRA_COLOR_BRIGHTNESS: &str = "color_brightness";
+pub const EXTRA_COLOR_CONTRAST: &str = "color_contrast";
+pub const EXTRA_COLOR_SATURATION: &str = "color_saturation";
+pub const EXTRA_COLOR_SHARPNESS: &str = "color_sharpness";
+pub const EXTRA_RESULT_CODE: &str = "projection_result_code";
+pub const EXTRA_RESULT_DATA: &str = "projection_result_data";
+pub const EXTRA_ENDPOINT: &str = "stream_endpoint";
+pub const EXTRA_WIDTH: &str = "stream_width";
+pub const EXTRA_HEIGHT: &str = "stream_height";
+pub const EXTRA_FPS: &str = "stream_fps";
+pub const EXTRA_BITRATE: &str = "stream_bitrate";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StreamCommand {
+    StartStream, StopStream, StartRecording, StartLocalRecording, StartStudioPreview,
+    StopStudioPreview, StopRecording, ToggleRecordingPause, UpdateColor, ApplyScene,
+    PreviewSurfaceReady, StopPreview, ChangeCaptureSource, ToggleMic, SetLiveBitrate, UpdateAudioMix,
+}
+impl StreamCommand {
+    pub fn from_action(action:&str)->Option<Self>{
+        Some(match action {
+            ACTION_START_STREAM=>Self::StartStream, ACTION_STOP_STREAM=>Self::StopStream,
+            ACTION_START_RECORDING=>Self::StartRecording, ACTION_START_LOCAL_RECORDING=>Self::StartLocalRecording,
+            ACTION_START_STUDIO_PREVIEW=>Self::StartStudioPreview, ACTION_STOP_STUDIO_PREVIEW=>Self::StopStudioPreview,
+            ACTION_STOP_RECORDING=>Self::StopRecording, ACTION_TOGGLE_RECORDING_PAUSE=>Self::ToggleRecordingPause,
+            ACTION_UPDATE_COLOR=>Self::UpdateColor, ACTION_APPLY_SCENE=>Self::ApplyScene,
+            ACTION_PREVIEW_SURFACE_READY=>Self::PreviewSurfaceReady, ACTION_STOP_PREVIEW=>Self::StopPreview,
+            ACTION_CHANGE_CAPTURE_SOURCE=>Self::ChangeCaptureSource, ACTION_TOGGLE_MIC=>Self::ToggleMic,
+            ACTION_SET_LIVE_BITRATE=>Self::SetLiveBitrate, ACTION_UPDATE_AUDIO_MIX=>Self::UpdateAudioMix,
+            _=>return None,
+        })
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct StreamRequest { pub width:u32,pub height:u32,pub fps:u32,pub bitrate_bps:u32 }
+impl Default for StreamRequest { fn default()->Self{Self{width:1280,height:720,fps:30,bitrate_bps:4_500_000}} }
+impl StreamRequest {
+    pub fn for_live(width:u32,height:u32,fps:u32,bitrate:u32)->Self{
+        Self{width:width.clamp(320,3840),height:height.clamp(320,3840),fps:fps.clamp(24,60),bitrate_bps:bitrate.clamp(800_000,35_000_000)}
+    }
+    pub fn for_local_recording(width:u32,height:u32,fps:u32,bitrate:u32)->Self{
+        Self{width:width.clamp(320,3840),height:height.clamp(320,3840),fps:fps.clamp(24,60),bitrate_bps:bitrate.clamp(1_000_000,25_000_000)}
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AudioMix { pub microphone_gain:f32,pub game_gain:f32 }
+impl AudioMix { pub fn normalized(microphone_gain:f32,game_gain:f32)->Self{Self{microphone_gain:if microphone_gain.is_finite(){microphone_gain.clamp(0.0,2.0)}else{1.0},game_gain:if game_gain.is_finite(){game_gain.clamp(0.0,2.0)}else{1.0}}} }
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ColorTuning { pub brightness:f32,pub contrast:f32,pub saturation:f32,pub sharpness:f32 }
+impl ColorTuning { pub fn normalized(brightness:f32,contrast:f32,saturation:f32,sharpness:f32)->Self{Self{
+    brightness:if brightness.is_finite(){brightness.clamp(0.8,1.35)}else{1.0},
+    contrast:if contrast.is_finite(){contrast.clamp(0.8,1.4)}else{1.0},
+    saturation:if saturation.is_finite(){saturation.clamp(0.0,2.0)}else{1.0},
+    sharpness:if sharpness.is_finite(){sharpness.clamp(0.0,0.8)}else{0.0},
+}} }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CaptureMode { FullDisplay, SingleApp }
