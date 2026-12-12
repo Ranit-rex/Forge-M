@@ -51,7 +51,7 @@ fn d_key_color() -> String { "#00FF00".into() }
 fn d_threshold() -> f32 { 0.22 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct SceneLayer {
     pub id: u64,
     #[serde(default = "d_name")] pub name: String,
@@ -72,7 +72,7 @@ pub struct SceneLayer {
     #[serde(default = "d_text_color")] pub text_color: String,
     #[serde(default = "d_font")] pub font_family: String,
     #[serde(default = "d_one")] pub font_size_scale: f32,
-    #[serde(default = "d_true")] pub loop_media: bool,
+    #[serde(default = "d_true", rename = "loop")] pub loop_media: bool,
     #[serde(default = "d_fps")] pub fps: i32,
     #[serde(default = "d_one")] pub sound_volume: f32,
     pub sound_muted: bool,
@@ -102,7 +102,7 @@ impl Default for SceneLayer {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, rename_all = "camelCase")]
 pub struct SceneModel {
     pub id: u64,
     pub name: String,
