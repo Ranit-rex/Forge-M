@@ -1,11 +1,15 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![allow(dead_code)]
 
-//! CastDoo's Android client, implemented in Rust.
+//! Native Rust migration of the existing CastDoo Android client.
+//! Route IDs, scene JSON and visual tokens are ported from StreamForge's production sources.
 
 pub mod app;
+pub mod design_tokens;
 pub mod motion;
 pub mod navigation;
+pub mod routes;
+pub mod scene;
 pub mod session;
 
 pub const TEMP_APP_NAME: &str = "CastDoo";
@@ -17,7 +21,7 @@ fn android_main(app: winit::platform::android::activity::AndroidApp) {
     android_logger::init_once(
         android_logger::Config::default().with_max_level(log::LevelFilter::Info),
     );
-    log::info!("Starting CastDoo native Rust UI");
+    log::info!("Starting CastDoo Rust migration client");
     let options = eframe::NativeOptions {
         android_app: Some(app),
         ..Default::default()
@@ -27,14 +31,14 @@ fn android_main(app: winit::platform::android::activity::AndroidApp) {
         options,
         Box::new(|_creation_context| Ok(Box::new(crate::app::CastDooApp::default()))),
     ) {
-        log::error!("CastDoo UI exited with error: {error}");
+        log::error!("CastDoo native UI exited with error: {error}");
     }
 }
 
 #[cfg(test)]
 mod tests {
     #[test]
-    fn temporary_identity_is_not_castdoo_package() {
+    fn temporary_identity_is_not_final_play_store_package() {
         assert_ne!(super::TEMP_APPLICATION_ID, "com.castdoo.app");
     }
 }
