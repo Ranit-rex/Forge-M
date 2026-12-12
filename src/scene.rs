@@ -161,7 +161,8 @@ pub fn normalize_angle(degrees: f32) -> f32 {
     angle
 }
 pub fn snap_rotation(degrees: f32) -> f32 {
-    let safe = if degrees.is_finite() { degrees } else { 0.0 };\n    normalize_angle((safe / 90.0).round() * 90.0)
+    let safe = if degrees.is_finite() { degrees } else { 0.0 };
+    normalize_angle((safe / 90.0).round() * 90.0)
 }
 pub fn snap_angle_soft(degrees: f32, threshold: f32) -> f32 {
     let angle = normalize_angle(degrees);
