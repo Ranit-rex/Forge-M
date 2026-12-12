@@ -1,44 +1,34 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![allow(dead_code)]
 
-//! Rust-only CastDoo rewrite foundation.
-//!
-//! Android-specific runtime code is compiled only for Android targets;
-//! platform-independent state and motion logic remain host-testable.
+//! CastDoo's Android client, implemented in Rust.
 
+pub mod app;
 pub mod motion;
 pub mod navigation;
 pub mod session;
 
-pub const TEMP_APP_NAME: &str = "Forge M";
+pub const TEMP_APP_NAME: &str = "CastDoo";
 pub const TEMP_APPLICATION_ID: &str = "com.forgem.native";
 
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
-fn android_main(app: android_activity::AndroidApp) {
-    use android_activity::{MainEvent, PollEvent};
-    use std::{sync::OnceLock, time::Duration};
-
-    static LOGGER: OnceLock<()> = OnceLock::new();
-    LOGGER.get_or_init(|| {
-        android_logger::init_once(
-            android_logger::Config::default().with_max_level(log::LevelFilter::Info),
-        );
-    });
-
-    log::info!("Forge M Rust runtime started");
-    let mut running = true;
-    while running {
-        app.poll_events(Some(Duration::from_millis(250)), |event| {
-            if let PollEvent::Main(main_event) = event {
-                log::info!("Android lifecycle: {main_event:?}");
-                if matches!(main_event, MainEvent::Destroy) {
-                    running = false;
-                }
-            }
-        });
+fn android_main(app: winit::platform::android::activity::AndroidApp) {
+    android_logger::init_once(
+        android_logger::Config::default().with_max_level(log::LevelFilter::Info),
+    );
+    log::info!("Starting CastDoo native Rust UI");
+    let options = eframe::NativeOptions {
+        android_app: Some(app),
+        ..Default::default()
+    };
+    if let Err(error) = eframe::run_native(
+        "CastDoo",
+        options,
+        Box::new(|_creation_context| Ok(Box::new(crate::app::CastDooApp::default()))),
+    ) {
+        log::error!("CastDoo UI exited with error: {error}");
     }
-    log::info!("Forge M Rust runtime stopped cleanly");
 }
 
 #[cfg(test)]
