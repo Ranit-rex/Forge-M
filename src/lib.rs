@@ -10,6 +10,7 @@ pub mod motion;
 pub mod navigation;
 pub mod routes;
 pub mod scene;
+pub mod stream_config;
 pub mod session;
 
 pub const TEMP_APP_NAME: &str = "CastDoo";
