@@ -578,4 +578,35 @@ mod tests {
         let mut l=SceneLayer::default(); l.id=7; l.kind="text".into(); l.name="Title".into();
         let (out,id)=duplicate_layer(&[l.clone()],7); assert_eq!(out.len(),2); assert_ne!(id,Some(7)); assert!((out[1].x-l.x-0.03).abs()<0.0001);
     }
+    #[test] fn scene_templates_keep_original_layer_layouts() {
+        let gameplay=build_template(SceneTemplate::GameplayFacecam,&[]);
+        assert_eq!(gameplay.layers.len(),2);
+        assert_eq!(gameplay.layers[0].kind,"screen");
+        assert_eq!(gameplay.layers[1].name,"Facecam");
+        let intro=build_template(SceneTemplate::StartingSoon,&[]);
+        assert_eq!(intro.layers.len(),4);
+        assert_eq!(intro.layers[2].text,"STREAM STARTING SOON");
+    }
+    #[test] fn fit_and_fill_preserve_source_aspect() {
+        let fit=compute_scale(1920.0,1080.0,0.0,0.0,500.0,500.0,SCALE_FIT);
+        assert!((fit.dst_r-fit.dst_l-500.0).abs()<0.01);
+        assert!((fit.dst_b-fit.dst_t-281.25).abs()<0.01);
+        let fill=compute_scale(1920.0,1080.0,0.0,0.0,500.0,500.0,SCALE_FILL);
+        assert_eq!((fill.dst_l,fill.dst_t,fill.dst_r,fill.dst_b),(0.0,0.0,500.0,500.0));
+        assert!(fill.src_l>0.0 && fill.src_r<1920.0);
+    }
+    #[test] fn undo_stack_restores_and_redoes_snapshots() {
+        let mut stack=UndoStack::new(3);
+        stack.commit(1,2);
+        assert_eq!(stack.undo(2),Some(1));
+        assert_eq!(stack.redo(1),Some(2));
+    }
+    #[test] fn snap_move_uses_canvas_and_visible_layer_guides() {
+        let mut layer=SceneLayer::default(); layer.x=0.495; layer.y=0.2; layer.width=0.2; layer.height=0.2;
+        let snapped=snap_move(0.495,0.2,0.2,0.2,&[],0.01,true);
+        assert!((snapped.x-0.5).abs()<0.001);
+        assert_eq!(snapped.guide_x,Some(0.5));
+        assert!(layer.visible);
+    }
+
 }
