@@ -338,3 +338,92 @@ impl CastDooApp {
         }
     }
 
+
+    fn party(&mut self, ui: &mut egui::Ui) {
+        Self::heading(ui,"Party","Voice rooms and community");
+        Self::card(ui,|ui| {
+            ui.label(RichText::new("Create a party room").strong().color(rgb(palette::LIGHT_TEXT)));
+            ui.label("Start a room and invite your friends.");
+            ui.add_enabled(false,egui::Button::new("Create room").fill(rgb(palette::ACCENT)));
+            self.unavailable(ui,"PartyVoice / WebRTC");
+        });
+        ui.add_space(10.0);
+        Self::card(ui,|ui| {
+            ui.label(RichText::new("Join with room code").strong().color(rgb(palette::LIGHT_TEXT)));
+            ui.text_edit_singleline(&mut self.party_code);
+            ui.add_enabled(false,egui::Button::new("Join party"));
+        });
+    }
+
+    fn creator(&mut self, ui: &mut egui::Ui) {
+        Self::heading(ui,"Creator","Your CastDoo account and creator space");
+        Self::card(ui,|ui| {
+            ui.label(RichText::new("Creator profile").size(17.0).strong().color(rgb(palette::LIGHT_TEXT)));
+            ui.label("Profile · Friends · Recordings · Subscription");
+            ui.add_space(8.0);
+            if ui.button("Account").clicked() { self.route=Route::AccountProfile; }
+            if ui.button("Settings").clicked() { self.route=Route::Settings; }
+            if ui.button("Find creators").clicked() { self.route=Route::CreatorSearch; }
+            if ui.button("Help and safety").clicked() { self.route=Route::Help; }
+        });
+    }
+
+    fn secondary_route(&mut self, ui: &mut egui::Ui) {
+        let route=self.route;
+        Self::heading(ui,route.label(),"CastDoo feature");
+        Self::card(ui,|ui| {
+            ui.label(RichText::new(route.label()).strong().color(rgb(palette::LIGHT_TEXT)));
+            ui.label("This screen is mapped to the original StreamForge route ID. Its native Rust feature implementation is being migrated.");
+            ui.label(RichText::new(format!("Original route ID: {}",route.id())).size(11.0).color(rgb(palette::LIGHT_MUTED)));
+            if ui.button("Back to Home").clicked() { self.route=Route::Home; }
+        });
+    }
+}
+
+impl eframe::App for CastDooApp {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx=ui.ctx().clone();
+        ctx.set_visuals(egui::Visuals::light());
+        let mut style=(*ctx.style_of(egui::Theme::Light)).clone();
+        style.text_styles.insert(egui::TextStyle::Body,FontId::proportional(14.0));
+        style.spacing.item_spacing=Vec2::new(8.0,8.0);
+        style.visuals.panel_fill=rgb(palette::LIGHT_BACKGROUND);
+        style.visuals.window_fill=rgb(palette::LIGHT_SURFACE);
+        style.visuals.widgets.inactive.corner_radius=egui::CornerRadius::same(10);
+        ctx.set_style_of(egui::Theme::Light,style);
+
+        ui.vertical(|ui| {
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("CastDoo").size(20.0).strong().color(rgb(palette::LIGHT_TEXT)));
+                ui.with_layout(Layout::right_to_left(Align::Center),|ui| {
+                    ui.label(RichText::new("Creator workspace").size(11.0).color(rgb(palette::LIGHT_MUTED)));
+                });
+            });
+            ui.separator();
+            egui::ScrollArea::vertical().auto_shrink([false,false]).show(ui,|ui| {
+                match self.route {
+                    Route::Studio => self.studio(ui),
+                    Route::Home => self.home(ui),
+                    Route::Party => self.party(ui),
+                    Route::Creator => self.creator(ui),
+                    _ => self.secondary_route(ui),
+                }
+            });
+            ui.separator();
+            ui.horizontal(|ui| {
+                let destinations=Route::bottom_navigation();
+                let width=ui.available_width()/destinations.len() as f32;
+                for route in destinations {
+                    ui.allocate_ui(Vec2::new(width,44.0),|ui| {
+                        ui.with_layout(Layout::top_down(Align::Center),|ui| {
+                            let selected=self.route==route;
+                            if ui.selectable_label(selected,RichText::new(route.label()).size(12.0).color(if selected {rgb(palette::ACCENT)} else {rgb(palette::LIGHT_MUTED)})).clicked() {
+                                self.route=route;
+                            }
+                        });
+                    });
+                }
+            });
+        });
+    }
+}
