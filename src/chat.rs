@@ -108,7 +108,7 @@ pub fn send_message(convos:&[ChatConvo],convo_id:&str,text:&str,now:i64,reply_to
     if clean.is_empty()&&image.is_empty(){return convos.to_vec();}
     change(convos,convo_id,|c|{
         let valid_reply=if reply_to!=0&&c.messages.iter().any(|m|m.id==reply_to){reply_to}else{0};
-        let mut m=ChatEntry::new(next_message_id(Some(c),now),true,clean,now);
+        let mut m=ChatEntry::new(next_message_id(Some(c),now),true,clean.clone(),now);
         m.reply_to=valid_reply;m.image=image.into();m.forwarded=forwarded;m.remote_id=remote_id.into();
         let mut n=c.clone();n.messages.push(m);if n.messages.len()>CHAT_MAX_MESSAGES{n.messages.drain(0..n.messages.len()-CHAT_MAX_MESSAGES);}n.draft.clear();n.archived=false;n
     })
@@ -123,7 +123,7 @@ pub fn receive_message(convos:&[ChatConvo],convo_id:&str,text:&str,now:i64,chat_
                 let mut n=c.clone();n.messages[index].remote_id=remote_id.into();return n;
             }
         }
-        let mut m=ChatEntry::new(next_message_id(Some(c),now),false,clean,now);
+        let mut m=ChatEntry::new(next_message_id(Some(c),now),false,clean.clone(),now);
         m.image=image.into();m.remote_id=remote_id.into();m.sender_id=sender_id.into();m.sender_name=sender_name.into();
         let mut n=c.clone();n.messages.push(m);if n.messages.len()>CHAT_MAX_MESSAGES{n.messages.drain(0..n.messages.len()-CHAT_MAX_MESSAGES);}
         if !chat_open&&!n.muted{n.unread=n.unread.saturating_add(1);}n
