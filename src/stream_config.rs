@@ -68,7 +68,7 @@ mod tests {
         assert_eq!(output_dimensions(QUALITY_OPTIONS[3], OUTPUT_ASPECTS[0]), (1920,1080));
         assert_eq!(output_dimensions(QUALITY_OPTIONS[3], OUTPUT_ASPECTS[1]), (1080,1920));
         assert_eq!(output_dimensions(QUALITY_OPTIONS[3], OUTPUT_ASPECTS[2]), (1920,1920));
-        assert_eq!(output_dimensions(QUALITY_OPTIONS[3], OUTPUT_ASPECTS[3]), (864,1080));
+        assert_eq!(output_dimensions(QUALITY_OPTIONS[3], OUTPUT_ASPECTS[3]), (1536,1920));
     }
     #[test]
     fn low_ram_defaults_to_data_saver() {
