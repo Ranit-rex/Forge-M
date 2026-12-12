@@ -1,0 +1,13 @@
+[package]
+name = "forge_m_native"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+name = "forge_m_native"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+android-activity = { version = "0.6", features = ["native-activity"] }
+log = "0.4"
