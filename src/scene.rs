@@ -161,7 +161,7 @@ pub fn normalize_angle(degrees: f32) -> f32 {
     angle
 }
 pub fn snap_rotation(degrees: f32) -> f32 {
-    normalize_angle(((if degrees.is_finite() { degrees } else { 0.0 } / 90.0).round() * 90.0))
+    normalize_angle((if degrees.is_finite() { degrees } else { 0.0 }) / 90.0_f32 .round() * 90.0)
 }
 pub fn snap_angle_soft(degrees: f32, threshold: f32) -> f32 {
     let angle = normalize_angle(degrees);
@@ -289,7 +289,7 @@ pub fn decode_scenes(raw: Option<&str>) -> DecodeResult {
         let Some(object) = value.as_object() else { skipped += 1; continue; };
         let mut scene_value = value.clone();
         if let Some(layers) = object.get("layers").and_then(serde_json::Value::as_array) {
-            let mut valid_layers = Vec::new();
+            let mut valid_layers: Vec<serde_json::Value> = Vec::new();
             for layer_value in layers {
                 if !layer_value.is_object() { skipped += 1; continue; }
                 let mut adjusted = layer_value.clone();
@@ -297,7 +297,7 @@ pub fn decode_scenes(raw: Option<&str>) -> DecodeResult {
                     adjusted["fps"] = serde_json::Value::from(0);
                 }
                 match serde_json::from_value::<SceneLayer>(adjusted) {
-                    Ok(layer) => valid_layers.push(layer),
+                    Ok(layer) => if let Ok(encoded) = serde_json::to_value(layer) { valid_layers.push(encoded); },
                     Err(_) => skipped += 1,
                 }
             }
