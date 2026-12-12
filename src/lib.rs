@@ -4,7 +4,7 @@
 //! Native Rust migration of the existing CastDoo Android client.
 //! Route IDs, scene JSON and visual tokens are ported from StreamForge's production sources.
 
-pub mod app;
+pub mod app;\npub mod auth;
 pub mod design_tokens;
 pub mod motion;
 pub mod navigation;
