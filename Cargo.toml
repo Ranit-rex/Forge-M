@@ -10,7 +10,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 log = "0.4"
-eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "android-native-activity"] }
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "android-native-activity", "x11", "wayland"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 android_logger = "0.15"
