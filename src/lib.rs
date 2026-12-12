@@ -3,9 +3,8 @@
 
 //! Rust-only CastDoo rewrite foundation.
 //!
-//! The Android entry point uses the OS-provided NativeActivity. No app-owned
-//! Kotlin or Java source is used. Platform services are being introduced behind
-//! Rust interfaces so state and interaction logic remain unit-testable.
+//! Android-specific runtime code is compiled only for Android targets;
+//! platform-independent state and motion logic remain host-testable.
 
 pub mod motion;
 pub mod navigation;
@@ -37,8 +36,6 @@ fn android_main(app: android_activity::AndroidApp) {
                 }
             }
         });
-        // NativeActivity lifecycle and input are handled on this Rust thread.
-        // Rendering and Android service adapters are added in subsequent stages.
     }
 }
 
