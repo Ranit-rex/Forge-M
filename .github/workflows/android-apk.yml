@@ -7,6 +7,8 @@ on:
     paths:
       - 'Cargo.toml'
       - 'src/**'
+      - '.cargo/**'
+      - 'rust-toolchain.toml'
       - '.github/workflows/android-apk.yml'
 
 permissions:
@@ -25,7 +27,7 @@ jobs:
       - name: Install Android SDK and NDK
         uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools;platforms;android-35;ndk;27.2.12479018'
+          packages: "platform-tools platforms;android-35 ndk;27.2.12479018"
       - name: Run Rust tests
         run: cargo test
       - name: Install cargo-apk
@@ -39,8 +41,8 @@ jobs:
         run: |
           mapfile -t apks < <(find target -type f -name '*.apk' -print)
           if [ "${#apks[@]}" -ne 1 ]; then
-            printf 'Expected exactly one APK, found %s\n' "${#apks[@]}"
-            printf '%s\n' "${apks[@]}"
+            printf 'Expected exactly one APK, found %s\\n' "${#apks[@]}"
+            printf '%s\\n' "${apks[@]}"
             exit 1
           fi
           mkdir -p dist
