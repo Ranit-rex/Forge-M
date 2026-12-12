@@ -1,249 +1,265 @@
 use eframe::egui::{self, Align, Color32, FontId, Layout, RichText, Stroke, Vec2};
+use crate::design_tokens as palette;
+use crate::routes::Route;
+use crate::stream_config::{OUTPUT_ASPECTS, QUALITY_OPTIONS};
 
-const BG: Color32 = Color32::from_rgb(240, 242, 246);
-const SURFACE: Color32 = Color32::from_rgb(248, 247, 250);
-const INK: Color32 = Color32::from_rgb(41, 42, 50);
-const MUTED: Color32 = Color32::from_rgb(105, 107, 118);
-const PRIMARY: Color32 = Color32::from_rgb(120, 101, 201);
-const BLUE: Color32 = Color32::from_rgb(88, 127, 168);
-const GREEN: Color32 = Color32::from_rgb(40, 118, 93);
-const RED: Color32 = Color32::from_rgb(179, 78, 90);
-const DARK: Color32 = Color32::from_rgb(35, 37, 47);
+fn rgb(c: palette::Rgb) -> Color32 { Color32::from_rgb(c.0, c.1, c.2) }
+const DARK_PREVIEW: Color32 = Color32::from_rgb(43, 45, 56);
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Tab { Studio, Scenes, Party, Chat, More }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum StudioPage { Studio, Scenes }
 
 pub struct CastDooApp {
-    tab: Tab,
-    recording: bool,
-    live: bool,
-    mic_on: bool,
-    camera_on: bool,
-    quality: usize,
-    scene: usize,
-    chat_text: String,
-    room_code: String,
+    route: Route,
+    studio_page: StudioPage,
+    quality_index: usize,
+    aspect_index: usize,
+    stream_server: String,
+    stream_key: String,
     notice: String,
-    messages: Vec<String>,
+    party_code: String,
+    ai_enabled: bool,
 }
 
 impl Default for CastDooApp {
     fn default() -> Self {
         Self {
-            tab: Tab::Studio, recording: false, live: false, mic_on: true,
-            camera_on: false, quality: 1, scene: 0, chat_text: String::new(),
-            room_code: String::new(), notice: String::new(),
-            messages: vec!["Welcome to your CastDoo workspace.".into()],
+            // StreamForgeApp opens Home (16) on a fresh install.
+            route: Route::Home,
+            studio_page: StudioPage::Studio,
+            quality_index: 5,
+            aspect_index: 0,
+            stream_server: "rtmps://a.rtmp.youtube.com/live2".into(),
+            stream_key: String::new(),
+            notice: String::new(),
+            party_code: String::new(),
+            ai_enabled: true,
         }
     }
 }
 
 impl CastDooApp {
     fn card<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
-        egui::Frame::new().fill(SURFACE).stroke(Stroke::new(1.0, Color32::from_rgb(218,220,228)))
-            .corner_radius(egui::CornerRadius::same(18)).inner_margin(14.0).show(ui, add).inner
+        egui::Frame::new()
+            .fill(rgb(palette::LIGHT_SURFACE))
+            .stroke(Stroke::new(1.0, rgb(palette::LIGHT_RULE)))
+            .corner_radius(egui::CornerRadius::same(18))
+            .inner_margin(14.0)
+            .show(ui, add).inner
     }
 
     fn heading(ui: &mut egui::Ui, title: &str, subtitle: &str) {
-        ui.label(RichText::new(title).size(21.0).strong().color(INK));
-        ui.add_space(3.0);
-        ui.label(RichText::new(subtitle).size(12.5).color(MUTED));
-        ui.add_space(12.0);
+        ui.label(RichText::new(title).size(20.0).strong().color(rgb(palette::LIGHT_TEXT)));
+        ui.label(RichText::new(subtitle).size(12.0).color(rgb(palette::LIGHT_MUTED)));
+        ui.add_space(10.0);
     }
 
-    fn action_button(ui: &mut egui::Ui, label: &str, color: Color32) -> egui::Response {
-        ui.add_sized([ui.available_width(), 46.0],
-            egui::Button::new(RichText::new(label).size(14.0).strong().color(Color32::WHITE))
-                .fill(color).corner_radius(egui::CornerRadius::same(13)))
+    fn unavailable(&mut self, ui: &mut egui::Ui, feature: &str) {
+        ui.label(RichText::new(format!("{feature} Rust engine is not ported yet.")).size(11.0).color(rgb(palette::DANGER)));
     }
 
     fn studio(&mut self, ui: &mut egui::Ui) {
-        Self::heading(ui, "Studio", "Your creator workspace");
-        Self::card(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.label(RichText::new("STREAM PREVIEW").size(10.0).strong().color(Color32::from_rgb(190,194,207)));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    let status = if self.live { "● LIVE" } else if self.recording { "● RECORDING" } else { "READY" };
-                    ui.label(RichText::new(status).size(10.0).strong().color(if self.live { RED } else if self.recording { GREEN } else { MUTED }));
-                });
-            });
-            ui.add_space(9.0);
-            egui::Frame::new().fill(DARK).corner_radius(egui::CornerRadius::same(14)).inner_margin(12.0).show(ui, |ui| {
-                ui.set_min_height(176.0);
-                ui.with_layout(Layout::centered_and_justified(egui::Direction::TopDown), |ui| {
-                    ui.label(RichText::new("CASTDOO").size(13.0).strong().color(Color32::from_rgb(210,211,224)));
-                    ui.label(RichText::new(if self.camera_on { "Camera preview is ready" } else { "Your stream preview" }).size(17.0).strong().color(Color32::WHITE));
-                    ui.label(RichText::new("Choose a source to begin").size(11.0).color(Color32::from_rgb(183,186,198)));
-                });
-            });
-            ui.add_space(12.0);
-            ui.horizontal(|ui| {
-                let w = (ui.available_width() - 8.0) / 2.0;
-                let live_label = if self.live { "End live" } else { "Go live" };
-                if ui.add_sized([w, 46.0], egui::Button::new(RichText::new(live_label).strong().color(Color32::WHITE)).fill(if self.live { RED } else { PRIMARY })).clicked() { self.notice = "Live streaming engine is not connected yet; no stream was started.".into(); }
-                let rec_label = if self.recording { "Stop recording" } else { "Record" };
-                if ui.add_sized([w, 46.0], egui::Button::new(RichText::new(rec_label).strong().color(Color32::WHITE)).fill(if self.recording { RED } else { BLUE })).clicked() { self.notice = "Local recording engine is not connected yet; no recording was started.".into(); }
-            });
+        Self::heading(ui, "Studio", "Your creator control deck");
+        ui.horizontal(|ui| {
+            if ui.selectable_label(self.studio_page == StudioPage::Studio, "Studio").clicked() { self.studio_page = StudioPage::Studio; }
+            if ui.selectable_label(self.studio_page == StudioPage::Scenes, "Scene").clicked() { self.studio_page = StudioPage::Scenes; }
         });
-        if !self.notice.is_empty() { ui.add_space(8.0); ui.label(RichText::new(&self.notice).size(11.0).color(RED)); }
-        ui.add_space(12.0);
+        if self.studio_page == StudioPage::Scenes {
+            Self::card(ui, |ui| {
+                ui.label(RichText::new("Scene Studio").size(17.0).strong().color(rgb(palette::LIGHT_TEXT)));
+                ui.label(RichText::new("Existing scene projects use schema v4 and retain layer order, transforms, crop, chroma key and media settings.").size(12.0).color(rgb(palette::LIGHT_MUTED)));
+                ui.add_space(8.0);
+                ui.label("Scene model and JSON compatibility have been ported.");
+                ui.label("Visual canvas, drag handles and media renderers are still being migrated.");
+            });
+            return;
+        }
+
         Self::card(ui, |ui| {
-            ui.label(RichText::new("Studio controls").size(16.0).strong().color(INK));
+            ui.horizontal(|ui| {
+                ui.label(RichText::new("STREAM PREVIEW").size(10.0).strong().color(rgb(palette::LIGHT_MUTED)));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.label(RichText::new("STUDIO READY").size(10.0).strong().color(rgb(palette::SUCCESS)));
+                });
+            });
+            ui.add_space(8.0);
+            egui::Frame::new().fill(DARK_PREVIEW).corner_radius(egui::CornerRadius::same(14)).inner_margin(12.0).show(ui, |ui| {
+                ui.set_min_height(180.0);
+                ui.with_layout(Layout::centered_and_justified(egui::Direction::TopDown), |ui| {
+                    ui.label(RichText::new("CastDoo").size(15.0).strong().color(Color32::WHITE));
+                    ui.label(RichText::new("Stream preview").size(18.0).strong().color(Color32::WHITE));
+                    ui.label(RichText::new("Capture source is being ported").size(11.0).color(Color32::from_rgb(205,207,218)));
+                });
+            });
             ui.add_space(10.0);
             ui.horizontal(|ui| {
-                if ui.selectable_label(self.mic_on, if self.mic_on { "Mic on" } else { "Mic off" }).clicked() { self.mic_on = !self.mic_on; }
-                if ui.selectable_label(self.camera_on, if self.camera_on { "Camera on" } else { "Camera off" }).clicked() { self.camera_on = !self.camera_on; }
+                let w=(ui.available_width()-8.0)/2.0;
+                ui.add_enabled(false, egui::Button::new("Go live").fill(rgb(palette::ACCENT)).min_size(Vec2::new(w,46.0)));
+                ui.add_enabled(false, egui::Button::new("Record").min_size(Vec2::new(w,46.0)));
             });
-            ui.add_space(8.0);
-            ui.label(RichText::new("Stream quality").size(12.0).color(MUTED));
-            ui.horizontal_wrapped(|ui| {
-                for (i, name) in ["720p · 30 FPS", "1080p · 30 FPS", "1080p · 60 FPS"].iter().enumerate() {
-                    if ui.selectable_label(self.quality == i, *name).clicked() { self.quality = i; }
-                }
-            });
-            ui.add_space(8.0);
-            ui.label(RichText::new("Streaming destination").size(12.0).color(MUTED));
-            ui.horizontal(|ui| {
-                ui.label("YouTube RTMP");
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| { ui.label(RichText::new("Not connected").size(11.0).color(MUTED)); });
-            });
+            self.unavailable(ui, "MediaProjection / encoder");
         });
-        ui.add_space(12.0);
+        ui.add_space(10.0);
+
         Self::card(ui, |ui| {
-            ui.label(RichText::new("Current scene").size(16.0).strong().color(INK));
-            ui.add_space(8.0);
-            ui.horizontal_wrapped(|ui| {
-                for (i, name) in ["Starting soon", "Gameplay", "Just chatting"].iter().enumerate() {
-                    if ui.selectable_label(self.scene == i, *name).clicked() { self.scene = i; }
-                }
-            });
-        });
-        ui.add_space(12.0);
-        Self::card(ui, |ui| {
-            ui.label(RichText::new("Recording settings").size(16.0).strong().color(INK));
-            ui.label(RichText::new("Local recording · MP4 · Save to device").size(12.0).color(MUTED));
+            ui.label(RichText::new("Stream platform").strong().color(rgb(palette::LIGHT_TEXT)));
             ui.add_space(6.0);
-            ui.label(RichText::new("Capture engine integration is not connected yet.").size(11.0).color(RED));
+            ui.label(RichText::new("RTMP / RTMPS server").size(11.0).color(rgb(palette::LIGHT_MUTED)));
+            ui.text_edit_singleline(&mut self.stream_server);
+            ui.label(RichText::new("Stream key").size(11.0).color(rgb(palette::LIGHT_MUTED)));
+            ui.add(egui::TextEdit::singleline(&mut self.stream_key).password(true));
+            ui.label(RichText::new("The original app keeps the stream key on device.").size(10.0).color(rgb(palette::LIGHT_MUTED)));
         });
+        ui.add_space(10.0);
+
+        Self::card(ui, |ui| {
+            ui.label(RichText::new("Video quality").strong().color(rgb(palette::LIGHT_TEXT)));
+            egui::ComboBox::from_id_salt("castdoo_quality")
+                .selected_text(QUALITY_OPTIONS[self.quality_index].label)
+                .show_ui(ui, |ui| {
+                    for (i,q) in QUALITY_OPTIONS.iter().enumerate() {
+                        ui.selectable_value(&mut self.quality_index,i,q.label);
+                    }
+                });
+            ui.add_space(8.0);
+            ui.label(RichText::new("Output aspect").strong().color(rgb(palette::LIGHT_TEXT)));
+            egui::ComboBox::from_id_salt("castdoo_aspect")
+                .selected_text(OUTPUT_ASPECTS[self.aspect_index].id)
+                .show_ui(ui, |ui| {
+                    for (i,a) in OUTPUT_ASPECTS.iter().enumerate() {
+                        ui.selectable_value(&mut self.aspect_index,i,a.id);
+                    }
+                });
+            let q=QUALITY_OPTIONS[self.quality_index];
+            ui.label(RichText::new(format!("{} × {} · {} FPS · {} Mbps",q.width,q.height,q.fps,q.bitrate/1_000_000)).size(11.0).color(rgb(palette::LIGHT_MUTED)));
+            self.unavailable(ui,"Hardware encoder");
+        });
+        ui.add_space(10.0);
+        Self::card(ui, |ui| {
+            ui.label(RichText::new("Audio").strong().color(rgb(palette::LIGHT_TEXT)));
+            ui.label("Microphone gain · Game audio · Noise cancellation");
+            self.unavailable(ui,"Audio capture and mixer");
+        });
+        if !self.notice.is_empty() { ui.label(RichText::new(&self.notice).color(rgb(palette::DANGER))); }
     }
 
-    fn scenes(&mut self, ui: &mut egui::Ui) {
-        Self::heading(ui, "Scenes", "Set up the look of your stream");
-        for (i, name) in ["Starting soon", "Gameplay", "Just chatting", "BRB"].iter().enumerate() {
-            Self::card(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.vertical(|ui| {
-                        ui.label(RichText::new(*name).strong().color(INK));
-                        ui.label(RichText::new(if i == self.scene { "Currently selected" } else { "Scene layout" }).size(11.0).color(MUTED));
-                    });
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.button(if i == self.scene { "Selected" } else { "Use scene" }).clicked() { self.scene = i; }
-                    });
-                });
-            });
-            ui.add_space(8.0);
-        }
+    fn home(&mut self, ui: &mut egui::Ui) {
+        Self::heading(ui, "Home", "Everything for your stream, one tap away");
         Self::card(ui, |ui| {
-            ui.label(RichText::new("Scene editor").strong().color(INK));
-            ui.label(RichText::new("Add camera, screen and overlay sources in the scene editor.").size(12.0).color(MUTED));
+            ui.label(RichText::new("Your control deck").size(18.0).strong().color(rgb(palette::LIGHT_TEXT)));
+            ui.label(RichText::new("Studio · Recordings · Party · Chat").size(12.0).color(rgb(palette::LIGHT_MUTED)));
+            ui.add_space(10.0);
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Studio").clicked() { self.route=Route::Studio; }
+                if ui.button("Recordings").clicked() { self.route=Route::Recordings; }
+                if ui.button("Party").clicked() { self.route=Route::Party; }
+                if ui.button("Chat").clicked() { self.route=Route::Chat; }
+            });
+        });
+        ui.add_space(10.0);
+        Self::card(ui, |ui| {
+            ui.label(RichText::new("Hang out").size(17.0).strong().color(rgb(palette::LIGHT_TEXT)));
             ui.add_space(8.0);
-            ui.label(RichText::new("Source editing is coming with the Rust capture module.").size(11.0).color(RED));
+            ui.label("Party room");
+            ui.label(RichText::new("Talk live with your friends").size(11.0).color(rgb(palette::LIGHT_MUTED)));
+            if ui.button("Open Party").clicked() { self.route=Route::Party; }
+            ui.separator();
+            ui.label("Friends chat");
+            ui.label(RichText::new("Messages, calls and shared clips").size(11.0).color(rgb(palette::LIGHT_MUTED)));
+            if ui.button("Open Chat").clicked() { self.route=Route::Chat; }
+        });
+        ui.add_space(10.0);
+        Self::card(ui, |ui| {
+            ui.label(RichText::new("Quick access").strong().color(rgb(palette::LIGHT_TEXT)));
+            ui.horizontal_wrapped(|ui| {
+                if ui.button("Notifications").clicked() { self.route=Route::Notifications; }
+                if ui.button("Settings").clicked() { self.route=Route::Settings; }
+                if ui.button("Creator profile").clicked() { self.route=Route::Creator; }
+                if self.ai_enabled && ui.button("CastDoo AI").clicked() { self.route=Route::PlayoviaAi; }
+            });
         });
     }
 
     fn party(&mut self, ui: &mut egui::Ui) {
-        Self::heading(ui, "Party", "Hang out with your community");
-        Self::card(ui, |ui| {
-            ui.label(RichText::new("Create a party room").size(16.0).strong().color(INK));
-            ui.label(RichText::new("Start a voice room and invite your friends.").size(12.0).color(MUTED));
-            ui.add_space(10.0);
-            if Self::action_button(ui, "Create room", PRIMARY).clicked() { self.notice = "Party room service is not connected yet; no room was created.".into(); }
+        Self::heading(ui,"Party","Voice rooms and community");
+        Self::card(ui,|ui| {
+            ui.label(RichText::new("Create a party room").strong().color(rgb(palette::LIGHT_TEXT)));
+            ui.label("Start a room and invite your friends.");
+            ui.add_enabled(false,egui::Button::new("Create room").fill(rgb(palette::ACCENT)));
+            self.unavailable(ui,"PartyVoice / WebRTC");
         });
         ui.add_space(10.0);
-        Self::card(ui, |ui| {
-            ui.label(RichText::new("Join with room code").strong().color(INK));
-            ui.add_space(8.0);
-            ui.add_sized([ui.available_width(), 40.0], egui::TextEdit::singleline(&mut self.room_code).hint_text("Enter room code"));
-            ui.add_space(8.0);
-            if Self::action_button(ui, "Join party", BLUE).clicked() { self.notice = "Party server service is not connected yet; no room was joined.".into(); }
-            ui.label(RichText::new("Party server connection is not wired yet.").size(11.0).color(RED));
+        Self::card(ui,|ui| {
+            ui.label(RichText::new("Join with room code").strong().color(rgb(palette::LIGHT_TEXT)));
+            ui.text_edit_singleline(&mut self.party_code);
+            ui.add_enabled(false,egui::Button::new("Join party"));
         });
     }
 
-    fn chat(&mut self, ui: &mut egui::Ui) {
-        Self::heading(ui, "Chat", "Messages and creator community");
-        let messages = self.messages.clone();
-        Self::card(ui, |ui| {
-            for msg in &messages { ui.label(RichText::new(msg).size(13.0).color(INK)); }
-            ui.separator();
-            ui.horizontal(|ui| {
-                ui.add_sized([ui.available_width() - 64.0, 38.0], egui::TextEdit::singleline(&mut self.chat_text).hint_text("Write a message"));
-                if ui.button("Send").clicked() && !self.chat_text.trim().is_empty() {
-                    self.messages.push(std::mem::take(&mut self.chat_text));
-                }
-            });
-            ui.label(RichText::new("Local preview only · chat server is not connected yet.").size(11.0).color(RED));
+    fn creator(&mut self, ui: &mut egui::Ui) {
+        Self::heading(ui,"Creator","Your CastDoo account and creator space");
+        Self::card(ui,|ui| {
+            ui.label(RichText::new("Creator profile").size(17.0).strong().color(rgb(palette::LIGHT_TEXT)));
+            ui.label("Profile · Friends · Recordings · Subscription");
+            ui.add_space(8.0);
+            if ui.button("Account").clicked() { self.route=Route::AccountProfile; }
+            if ui.button("Settings").clicked() { self.route=Route::Settings; }
+            if ui.button("Find creators").clicked() { self.route=Route::CreatorSearch; }
+            if ui.button("Help and safety").clicked() { self.route=Route::Help; }
         });
     }
 
-    fn more(&mut self, ui: &mut egui::Ui) {
-        Self::heading(ui, "More", "Your account and app settings");
-        for (title, detail) in [
-            ("Profile", "Your CastDoo creator profile"),
-            ("Friends", "Find and manage friends"),
-            ("Recordings", "Your saved local recordings"),
-            ("Settings", "Audio, video and app preferences"),
-            ("Help and safety", "Support, report and block controls"),
-        ] {
-            Self::card(ui, |ui| {
-                ui.label(RichText::new(title).strong().color(INK));
-                ui.label(RichText::new(detail).size(12.0).color(MUTED));
-            });
-            ui.add_space(8.0);
-        }
+    fn secondary_route(&mut self, ui: &mut egui::Ui) {
+        let route=self.route;
+        Self::heading(ui,route.label(),"CastDoo feature");
+        Self::card(ui,|ui| {
+            ui.label(RichText::new(route.label()).strong().color(rgb(palette::LIGHT_TEXT)));
+            ui.label("This screen is mapped to the original StreamForge route ID. Its native Rust feature implementation is being migrated.");
+            ui.label(RichText::new(format!("Original route ID: {}",route.id())).size(11.0).color(rgb(palette::LIGHT_MUTED)));
+            if ui.button("Back to Home").clicked() { self.route=Route::Home; }
+        });
     }
 }
 
 impl eframe::App for CastDooApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        let ctx = ui.ctx().clone();
+        let ctx=ui.ctx().clone();
         ctx.set_visuals(egui::Visuals::light());
-        let mut style = (*ctx.style_of(egui::Theme::Light)).clone();
-        style.text_styles.insert(egui::TextStyle::Body, FontId::proportional(14.0));
-        style.spacing.item_spacing = Vec2::new(8.0, 8.0);
-        style.visuals.panel_fill = BG;
-        style.visuals.window_fill = SURFACE;
-        style.visuals.widgets.inactive.corner_radius = egui::CornerRadius::same(10);
-        ctx.set_style_of(egui::Theme::Light, style);
+        let mut style=(*ctx.style_of(egui::Theme::Light)).clone();
+        style.text_styles.insert(egui::TextStyle::Body,FontId::proportional(14.0));
+        style.spacing.item_spacing=Vec2::new(8.0,8.0);
+        style.visuals.panel_fill=rgb(palette::LIGHT_BACKGROUND);
+        style.visuals.window_fill=rgb(palette::LIGHT_SURFACE);
+        style.visuals.widgets.inactive.corner_radius=egui::CornerRadius::same(10);
+        ctx.set_style_of(egui::Theme::Light,style);
 
         ui.vertical(|ui| {
             ui.horizontal(|ui| {
-                ui.label(RichText::new("CastDoo").size(21.0).strong().color(INK));
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(RichText::new(if self.live { "● Live" } else if self.recording { "● Recording" } else { "Studio ready" }).size(11.0).color(if self.live { RED } else if self.recording { GREEN } else { MUTED }));
+                ui.label(RichText::new("CastDoo").size(20.0).strong().color(rgb(palette::LIGHT_TEXT)));
+                ui.with_layout(Layout::right_to_left(Align::Center),|ui| {
+                    ui.label(RichText::new("Creator workspace").size(11.0).color(rgb(palette::LIGHT_MUTED)));
                 });
             });
-            ui.add_space(8.0);
             ui.separator();
-            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
-                match self.tab {
-                    Tab::Studio => self.studio(ui),
-                    Tab::Scenes => self.scenes(ui),
-                    Tab::Party => self.party(ui),
-                    Tab::Chat => self.chat(ui),
-                    Tab::More => self.more(ui),
+            egui::ScrollArea::vertical().auto_shrink([false,false]).show(ui,|ui| {
+                match self.route {
+                    Route::Studio => self.studio(ui),
+                    Route::Home => self.home(ui),
+                    Route::Party => self.party(ui),
+                    Route::Creator => self.creator(ui),
+                    _ => self.secondary_route(ui),
                 }
             });
             ui.separator();
             ui.horizontal(|ui| {
-                let tabs = [(Tab::Studio, "Studio"), (Tab::Scenes, "Scenes"), (Tab::Party, "Party"), (Tab::Chat, "Chat"), (Tab::More, "More")];
-                let width = ui.available_width() / 5.0;
-                for (tab, label) in tabs {
-                    ui.allocate_ui(Vec2::new(width, 44.0), |ui| {
-                        ui.with_layout(Layout::top_down(Align::Center), |ui| {
-                            let selected = self.tab == tab;
-                            if ui.selectable_label(selected, RichText::new(label).size(11.0).color(if selected { PRIMARY } else { MUTED })).clicked() {
-                                self.tab = tab;
+                let destinations=Route::bottom_navigation();
+                let width=ui.available_width()/destinations.len() as f32;
+                for route in destinations {
+                    ui.allocate_ui(Vec2::new(width,44.0),|ui| {
+                        ui.with_layout(Layout::top_down(Align::Center),|ui| {
+                            let selected=self.route==route;
+                            if ui.selectable_label(selected,RichText::new(route.label()).size(12.0).color(if selected {rgb(palette::ACCENT)} else {rgb(palette::LIGHT_MUTED)})).clicked() {
+                                self.route=route;
                             }
                         });
                     });
