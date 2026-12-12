@@ -1,0 +1,50 @@
+name: Rust Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'src/**'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build one universal ARM64 APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - name: Install Android SDK and NDK
+        uses: android-actions/setup-android@v3
+      - name: Install cargo-apk
+        run: cargo install cargo-apk --locked
+      - name: Run Rust tests
+        run: cargo test --locked
+      - name: Build release APK
+        run: cargo apk build --release --target aarch64-linux-android
+      - name: Verify single APK output
+        shell: bash
+        run: |
+          mapfile -t apks < <(find target -type f -name '*.apk' -print)
+          if [ "${#apks[@]}" -ne 1 ]; then
+            printf 'Expected exactly one APK, found %s\n' "${#apks[@]}"
+            printf '%s\n' "${apks[@]}"
+            exit 1
+          fi
+          mkdir -p dist
+          cp "${apks[0]}" dist/Forge-M-universal-arm64.apk
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Forge-M-single-apk
+          path: dist/Forge-M-universal-arm64.apk
+          if-no-files-found: error
