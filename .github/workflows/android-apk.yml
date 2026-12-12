@@ -27,7 +27,7 @@ jobs:
       - name: Install Android SDK and NDK
         uses: android-actions/setup-android@v3
         with:
-          packages: "platform-tools platforms;android-35 ndk;27.2.12479018"
+          packages: "platform-tools platforms;android-30 platforms;android-35 ndk;27.2.12479018"
       - name: Run Rust tests
         run: cargo test
       - name: Install cargo-apk
