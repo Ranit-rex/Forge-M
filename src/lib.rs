@@ -22,7 +22,7 @@ fn android_main(app: android_activity::AndroidApp) {
     static LOGGER: OnceLock<()> = OnceLock::new();
     LOGGER.get_or_init(|| {
         android_logger::init_once(
-            android_logger::Config::default().with_max_level(log::Level::Info),
+            android_logger::Config::default().with_max_level(log::LevelFilter::Info),
         );
     });
 
