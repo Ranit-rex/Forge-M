@@ -1,6 +1,6 @@
 [package]
 name = "forge_m_native"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 publish = false
 
@@ -10,10 +10,11 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 log = "0.4"
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "android-native-activity"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
-android-activity = { version = "0.6", features = ["native-activity"] }
 android_logger = "0.15"
+winit = "0.30"
 
 [profile.release]
 opt-level = "z"
@@ -24,5 +25,5 @@ panic = "abort"
 
 [package.metadata.android]
 package = "com.forgem.native"
-label = "Forge M"
+label = "CastDoo"
 build_targets = ["aarch64-linux-android"]
