@@ -84,7 +84,8 @@ fn generate(backend: &LlamaBackend, model: &LlamaModel, user_prompt: &str) -> Re
     let mut output = String::new();
     let mut current = batch.n_tokens();
 
-    while current < 1536 {
+    let generation_limit = (current + 384).min(2048);
+    while current < generation_limit {
         let token = sampler.sample(&context, batch.n_tokens() - 1);
         sampler.accept(token);
         if model.vocab().is_eog(token) { break; }

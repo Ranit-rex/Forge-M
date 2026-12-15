@@ -3,18 +3,22 @@ use crate::inference::{self, InferenceEvent};
 use crate::models::{ModelId, MODELS};
 use eframe::egui;
 use std::path::PathBuf;
+use serde::{Deserialize, Serialize};
+use std::fs;
 use std::sync::mpsc::{Receiver, Sender};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Tab { Chat, Models, Settings }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 enum Role { User, Assistant }
 
+#[derive(Serialize, Deserialize)]
 struct ChatMessage { role: Role, content: String }
 
 pub struct AuraApp {
     models_dir: PathBuf,
+    history_path: PathBuf,
     tab: Tab,
     chat_input: String,
     chat_history: Vec<ChatMessage>,
@@ -33,11 +37,17 @@ impl AuraApp {
     pub fn new(data_dir: PathBuf) -> Self {
         let models_dir = data_dir.join("models");
         let model_path = models_dir.join("Qwen2.5-1.5B-Instruct-Q4_K_M.gguf");
+        let history_path = data_dir.join("chat_history.json");
+        let chat_history = fs::read(&history_path)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice::<Vec<ChatMessage>>(&bytes).ok())
+            .unwrap_or_default();
         let mut app = Self {
             models_dir,
+            history_path,
             tab: Tab::Chat,
             chat_input: String::new(),
-            chat_history: Vec::new(),
+            chat_history,
             download_rx: None,
             download_progress: None,
             download_busy: false,
@@ -108,6 +118,7 @@ impl AuraApp {
                     }
                     InferenceEvent::Response(response) => {
                         self.chat_history.push(ChatMessage { role: Role::Assistant, content: response });
+                        self.save_history();
                         self.inference_busy = false;
                     }
                     InferenceEvent::Failed(error) => {
@@ -146,12 +157,22 @@ impl AuraApp {
         self.status = "Downloading Qwen. Keep the app open until it finishes.".to_owned();
     }
 
+    fn save_history(&self) {
+        if let Ok(bytes) = serde_json::to_vec(&self.chat_history) {
+            let temporary = self.history_path.with_extension("json.tmp");
+            if fs::write(&temporary, bytes).is_ok() {
+                let _ = fs::rename(temporary, &self.history_path);
+            }
+        }
+    }
+
     fn send_prompt(&mut self) {
         let prompt = self.chat_input.trim().to_owned();
         if prompt.is_empty() || self.inference_busy || !self.inference_ready { return; }
         if let Some(sender) = &self.inference_tx {
             if sender.send(prompt.clone()).is_ok() {
                 self.chat_history.push(ChatMessage { role: Role::User, content: prompt });
+                self.save_history();
                 self.chat_input.clear();
                 self.inference_busy = true;
             } else {
