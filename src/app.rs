@@ -265,6 +265,11 @@ impl AuraApp {
                     self.tab = tab;
                 }
             }
+            if self.tab == Tab::Chat && ui.button(egui::RichText::new("＋ New").size(11.0)).clicked() {
+                self.chat_history.clear();
+                self.save_history();
+                self.chat_input.clear();
+            }
             ui.with_layout(
                 egui::Layout::right_to_left(egui::Align::Center),
                 |ui| {
@@ -314,64 +319,57 @@ impl AuraApp {
                 for message in &self.chat_history {
                     match message.role {
                         Role::User => {
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Min),
-                                |ui| {
-                                    egui::Frame::new()
-                                        .fill(egui::Color32::from_rgb(39, 39, 39))
-                                        .corner_radius(egui::CornerRadius::same(18))
-                                        .inner_margin(egui::Margin::symmetric(14, 11))
-                                        .show(ui, |ui| {
-                                            ui.set_max_width(ui.available_width() * 0.88);
-                                            ui.label(
-                                                egui::RichText::new(&message.content).size(14.0),
-                                            );
-                                        });
-                                },
-                            );
+                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
+                                egui::Frame::new()
+                                    .fill(egui::Color32::from_rgb(45, 105, 158))
+                                    .corner_radius(egui::CornerRadius { nw: 18, ne: 18, sw: 18, se: 4 })
+                                    .inner_margin(egui::Margin::symmetric(14, 11))
+                                    .show(ui, |ui| {
+                                        ui.set_max_width(ui.available_width() * 0.86);
+                                        ui.add(egui::Label::new(
+                                            egui::RichText::new(&message.content).size(14.0)
+                                                .color(egui::Color32::WHITE)
+                                        ).wrap());
+                                    });
+                            });
                         }
                         Role::Assistant => {
                             ui.horizontal(|ui| {
-                                ui.label(
-                                    egui::RichText::new("A")
-                                        .size(12.0)
-                                        .strong()
-                                        .color(egui::Color32::from_rgb(150, 190, 220)),
-                                );
-                                ui.label(
-                                    egui::RichText::new("AURA AI")
-                                        .size(10.0)
-                                        .strong()
-                                        .color(egui::Color32::from_rgb(170, 178, 190)),
-                                );
-                            });
-                            if message.content.contains("```") {
                                 egui::Frame::new()
-                                    .fill(egui::Color32::from_rgb(24, 24, 24))
-                                    .corner_radius(egui::CornerRadius::same(12))
-                                    .inner_margin(egui::Margin::same(12))
+                                    .fill(egui::Color32::from_rgb(72, 116, 157))
+                                    .corner_radius(egui::CornerRadius::same(20))
+                                    .inner_margin(egui::Margin::same(5))
                                     .show(ui, |ui| {
-                                        ui.set_width(ui.available_width());
-                                        ui.add(
-                                            egui::Label::new(
-                                                egui::RichText::new(&message.content)
-                                                    .monospace()
-                                                    .size(13.0),
-                                            )
-                                            .wrap(),
-                                        );
+                                        ui.label(egui::RichText::new("✦").size(13.0).strong().color(egui::Color32::WHITE));
                                     });
-                            } else {
-                                ui.add(
-                                    egui::Label::new(
-                                        egui::RichText::new(&message.content).size(14.0),
-                                    )
-                                    .wrap(),
-                                );
-                            }
+                                ui.label(egui::RichText::new("AURA").size(10.0).strong()
+                                    .color(egui::Color32::from_rgb(170, 178, 190)));
+                            });
+                            egui::Frame::new()
+                                .fill(egui::Color32::from_rgb(24, 24, 24))
+                                .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(48, 52, 60)))
+                                .corner_radius(egui::CornerRadius { nw: 18, ne: 18, sw: 18, se: 4 })
+                                .inner_margin(egui::Margin::symmetric(14, 12))
+                                .show(ui, |ui| {
+                                    ui.set_width(ui.available_width());
+                                    if message.content.contains("```") {
+                                        ui.add(egui::Label::new(
+                                            egui::RichText::new(&message.content).monospace().size(13.0)
+                                        ).wrap());
+                                    } else {
+                                        ui.add(egui::Label::new(
+                                            egui::RichText::new(&message.content).size(14.0)
+                                        ).wrap());
+                                    }
+                                });
+                            ui.horizontal(|ui| {
+                                if ui.small_button("Copy").clicked() {
+                                    ui.ctx().copy_text(message.content.clone());
+                                }
+                            });
                         }
                     }
-                    ui.add_space(20.0);
+                    ui.add_space(14.0);
                 }
 
                 if self.inference_busy {
@@ -408,7 +406,7 @@ impl AuraApp {
             }
             if !self.inference_ready {
                 ui.label(
-                    egui::RichText::new("Load a cloud model to start")
+                    egui::RichText::new("Choose a model to begin")
                         .size(10.0)
                         .color(egui::Color32::from_rgb(150, 158, 170)),
                 );
@@ -432,7 +430,7 @@ impl AuraApp {
                         enabled,
                         egui::TextEdit::multiline(&mut self.chat_input)
                             .desired_width(input_width)
-                            .desired_rows(2)
+                            .desired_rows(1)
                             .hint_text(if self.inference_ready {
                                 "Message AURA AI"
                             } else {
@@ -460,7 +458,7 @@ impl AuraApp {
                     }
                 });
             });
-        ui.add_space(18.0);
+        ui.add_space(6.0);
     }
 
     fn models_screen(&mut self, ui: &mut egui::Ui) {
