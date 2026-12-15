@@ -1,4 +1,4 @@
-use crate::download::{self, DownloadEvent, RemoteModel};
+use crate::download::{self, DownloadEvent};
 use crate::inference::{self, InferenceEvent, InferenceRequest};
 use crate::models::{ModelId, MODELS};
 use eframe::egui;
@@ -28,6 +28,7 @@ struct ChatMessage {
 
 pub struct AuraApp {
     history_path: PathBuf,
+    model_path: PathBuf,
     tab: Tab,
     chat_input: String,
     chat_history: Vec<ChatMessage>,
@@ -45,8 +46,9 @@ pub struct AuraApp {
 
 impl AuraApp {
     pub fn new(data_dir: PathBuf) -> Self {
-        let legacy_model = data_dir.join("models").join("Qwen2.5-1.5B-Instruct-Q4_K_M.gguf");
-        if legacy_model.is_file() { let _ = fs::remove_file(legacy_model); }
+        let model_dir = data_dir.join("models");
+        let _ = fs::create_dir_all(&model_dir);
+        let model_path = model_dir.join("qwen-0.5b-q4km.gguf");
         let history_path = data_dir.join("chat_history.json");
         let chat_history = fs::read(&history_path)
             .ok()
@@ -55,6 +57,7 @@ impl AuraApp {
 
         let mut app = Self {
             history_path,
+            model_path,
             tab: Tab::Chat,
             chat_input: String::new(),
             chat_history,
@@ -67,7 +70,7 @@ impl AuraApp {
             inference_ready: false,
             inference_loading: false,
             inference_busy: false,
-            status: "Choose a cloud model to load into temporary RAM.".to_owned(),
+            status: "Choose a model. Downloaded models stay saved on this phone.".to_owned(),
         };
 
         app
@@ -103,7 +106,7 @@ impl AuraApp {
                     DownloadEvent::Complete(path) => {
                         self.download_busy = false;
                         self.download_progress = None;
-                        self.status = "Model streamed into RAM. Loading the on-device AI engine…".to_owned();
+                        self.status = "Model saved on this phone. Loading the local AI engine…".to_owned();
                         self.start_inference(path);
                         keep_receiver = false;
                         break;
@@ -128,7 +131,7 @@ impl AuraApp {
                     InferenceEvent::Ready => {
                         self.inference_ready = true;
                         self.inference_loading = false;
-                        self.status = "Qwen is ready in RAM. Prompts run locally on this phone.".to_owned();
+                        self.status = "Qwen is ready. Prompts run locally on this phone.".to_owned();
                     }
                     InferenceEvent::Response(response) => {
                         self.chat_history.push(ChatMessage {
@@ -151,21 +154,25 @@ impl AuraApp {
         ctx.request_repaint_after(std::time::Duration::from_millis(120));
     }
 
-    fn start_inference(&mut self, model: RemoteModel) {
-        let (sender, receiver) = inference::start_worker(model);
+    fn start_inference(&mut self, model_path: PathBuf) {
+        let (sender, receiver) = inference::start_worker(model_path);
         self.inference_tx = Some(sender);
         self.inference_rx = Some(receiver);
         self.inference_loading = true;
-        self.status = "Loading Qwen from temporary RAM…".to_owned();
+        self.status = "Loading saved Qwen model…".to_owned();
     }
 
     fn start_qwen_download(&mut self) {
+        if self.model_path.is_file() {
+            self.start_inference(self.model_path.clone());
+            return;
+        }
         let model = MODELS[0];
         let Some(url) = model.download_url else { return; };
-        self.download_rx = Some(download::start_model_stream(url));
+        self.download_rx = Some(download::start_model_download(url, self.model_path.clone()));
         self.download_busy = true;
         self.download_progress = Some((0, None));
-        self.status = "Streaming model into temporary RAM. Keep AURA open until it finishes.".to_owned();
+        self.status = "Downloading model to private app storage. Keep AURA open until it finishes.".to_owned();
     }
 
     fn save_history(&self) {
@@ -459,7 +466,7 @@ impl AuraApp {
     fn models_screen(&mut self, ui: &mut egui::Ui) {
         ui.heading("Models");
         ui.label(
-            egui::RichText::new("Load a model from cloud into temporary RAM. No permanent model file is saved.")
+            egui::RichText::new("Download once. AURA keeps the model in private app storage for future offline use.")
                 .size(12.0)
                 .color(egui::Color32::from_rgb(170, 178, 190)),
         );
@@ -518,13 +525,13 @@ impl AuraApp {
                     ui.add_space(8.0);
                     if is_qwen {
                         let button_label = if self.inference_ready {
-                            "Loaded in RAM · Ready"
+                            "Loaded · Ready"
                         } else if self.inference_loading {
                             "Loading model…"
                         } else if self.download_busy {
-                            "Streaming…"
+                            "Downloading…"
                         } else {
-                            "Load from cloud (RAM only)"
+                            if self.model_path.is_file() { "Load saved model" } else { "Download model once" }
                         };
                         if ui
                             .add_enabled(
@@ -570,13 +577,13 @@ impl AuraApp {
         setting_row(ui, "AI inference", "On this device");
         setting_row(ui, "Account", "Not required");
         setting_row(ui, "Cloud AI APIs", "Not used");
-        setting_row(ui, "Model storage", "Temporary RAM only");
+        setting_row(ui, "Model storage", "Saved in app private storage");
         setting_row(ui, "Model source", "Playovia R2");
         setting_row(ui, "Selected model", "Qwen 2.5 0.5B");
         ui.add_space(14.0);
         ui.label(
             egui::RichText::new(
-                "Your prompts are processed on this phone. Internet is required to stream the model into RAM; the model is not saved to permanent app storage and must be loaded again after the app closes.",
+                "Your prompts are processed on this phone. Internet is needed only for the first model download. The model stays in app private storage and can be loaded again without downloading it again.",
             )
             .size(12.0)
             .color(egui::Color32::from_rgb(170, 178, 190)),
