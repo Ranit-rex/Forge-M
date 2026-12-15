@@ -567,6 +567,61 @@ impl AuraApp {
                 });
             ui.add_space(10.0);
         }
+
+        ui.add_space(12.0);
+        ui.heading("Model families");
+        ui.label(
+            egui::RichText::new("Families to evaluate for local GGUF downloads. Each exact model still needs a phone size and chat template check.")
+                .size(11.0)
+                .color(egui::Color32::from_rgb(160, 169, 181)),
+        );
+        ui.add_space(8.0);
+        let families = [
+            ("Q", "Qwen", "Available"),
+            ("L", "LFM", "Open weights"),
+            ("M", "Mistral", "Open weights"),
+            ("H", "Hermes", "Fine tunes"),
+            ("L", "Llama", "Coming soon"),
+            ("G", "Gemma", "Coming soon"),
+            ("N", "Nemotron", "Open weights"),
+            ("P", "Phi", "Open weights"),
+            ("D", "DeepSeek", "Open weights"),
+            ("G", "GLM", "Open weights"),
+            ("N", "Next", "Exact variant needed"),
+            ("Z", "Zeta", "Exact model needed"),
+            ("S", "Supernova", "Exact model needed"),
+            ("J", "Jan", "AI app, not a model"),
+            ("C", "ChatGPT", "Cloud models, not downloadable"),
+        ];
+        for chunk in families.chunks(3) {
+            ui.horizontal(|ui| {
+                for (mark, name, state) in chunk {
+                    egui::Frame::new()
+                        .fill(egui::Color32::from_rgb(24, 24, 24))
+                        .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(48, 52, 60)))
+                        .corner_radius(egui::CornerRadius::same(10))
+                        .inner_margin(egui::Margin::symmetric(8, 8))
+                        .show(ui, |ui| {
+                            ui.set_min_width(88.0);
+                            ui.horizontal(|ui| {
+                                ui.label(egui::RichText::new(*mark).size(13.0).strong()
+                                    .color(egui::Color32::from_rgb(135, 177, 215)));
+                                ui.vertical(|ui| {
+                                    ui.label(egui::RichText::new(*name).size(11.0).strong());
+                                    ui.label(egui::RichText::new(*state).size(8.0)
+                                        .color(egui::Color32::from_rgb(150, 158, 170)));
+                                });
+                            });
+                        });
+                }
+            });
+            ui.add_space(6.0);
+        }
+        ui.label(
+            egui::RichText::new("Jan is an app, and ChatGPT weights are not offered as local GGUF downloads. Next, Zeta and Supernova need an exact model name before they can be added safely.")
+                .size(10.0)
+                .color(egui::Color32::from_rgb(150, 158, 170)),
+        );
     }
 
     fn settings_screen(&mut self, ui: &mut egui::Ui) {
