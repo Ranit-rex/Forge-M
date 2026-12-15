@@ -1,0 +1,29 @@
+name: Import AURA model to Playovia R2
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - ".github/workflows/import-aura-model.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  import-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Import Qwen 2.5 0.5B GGUF into R2
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Triggering the one-time model import into Playovia Business R2..."
+          curl --fail --show-error --location \
+            --retry 5 --retry-all-errors --retry-delay 15 \
+            --connect-timeout 30 --max-time 2400 \
+            "https://aura-models-cdn.castdoo-dc.workers.dev/import" \
+            --output import-result.json
+          cat import-result.json
+          grep -q '"ok":true' import-result.json
+          echo "R2 model import confirmed."
