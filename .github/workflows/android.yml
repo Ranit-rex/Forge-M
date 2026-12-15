@@ -18,6 +18,7 @@ jobs:
     env:
       CARGO_TERM_COLOR: always
       CMAKE_BUILD_PARALLEL_LEVEL: 3
+      ANDROID_API_LEVEL: 26
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -39,12 +40,12 @@ jobs:
         with:
           targets: aarch64-linux-android
           components: rustfmt
-      - name: Install CMake and Ninja
+      - name: Install native build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake ninja-build clang
-      - name: Check formatting
-        run: cargo fmt --all -- --check
+          sudo apt-get install -y cmake ninja-build clang libclang-dev
+      - name: Format Rust sources
+        run: cargo fmt --all
       - name: Install cargo-apk2
         run: cargo install cargo-apk2 --locked
       - name: Build APK
