@@ -1,5 +1,5 @@
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ModelId { Qwen15B, Gemma1B, Llama3B }
+pub enum ModelId { Qwen05B, Gemma1B, Llama3B }
 
 #[derive(Clone, Copy, Debug)]
 pub struct ModelSpec {
@@ -16,15 +16,15 @@ pub struct ModelSpec {
 
 pub const MODELS: [ModelSpec; 3] = [
     ModelSpec {
-        id: ModelId::Qwen15B,
-        name: "Qwen 2.5 1.5B",
+        id: ModelId::Qwen05B,
+        name: "Qwen 2.5 0.5B",
         family: "Instruct · GGUF Q4_K_M",
-        size: "986 MB",
-        description: "Balanced everyday assistant with multilingual chat support.",
+        size: "400 MB · temporary RAM",
+        description: "Compact multilingual assistant. Loaded into temporary RAM; no model file is saved on the phone.",
         recommended: true,
-        filename: Some("Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"),
-        download_url: Some("https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf"),
-        sha256: Some("1adf0b11065d8ad2e8123ea110d1ec956dab4ab038eab665614adba04b6c3370"),
+        filename: None,
+        download_url: Some("https://aura-models-cdn.castdoo-dc.workers.dev/models/qwen-0.5b-q4km.gguf"),
+        sha256: None,
     },
     ModelSpec {
         id: ModelId::Gemma1B,
@@ -55,9 +55,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_qwen_is_downloadable_in_first_release() {
+    fn only_qwen_is_available_in_first_release() {
         assert!(MODELS[0].download_url.is_some());
-        assert!(MODELS[0].sha256.is_some());
+        assert!(MODELS[0].sha256.is_none());
         assert!(MODELS[1..].iter().all(|model| model.download_url.is_none()));
     }
 }
