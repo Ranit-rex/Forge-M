@@ -16,7 +16,6 @@ struct ChatMessage { role: Role, content: String }
 pub struct AuraApp {
     models_dir: PathBuf,
     tab: Tab,
-    selected_model: ModelId,
     chat_input: String,
     chat_history: Vec<ChatMessage>,
     download_rx: Option<Receiver<DownloadEvent>>,
@@ -37,7 +36,6 @@ impl AuraApp {
         let mut app = Self {
             models_dir,
             tab: Tab::Chat,
-            selected_model: ModelId::Qwen15B,
             chat_input: String::new(),
             chat_history: Vec::new(),
             download_rx: None,
