@@ -45,6 +45,8 @@ pub struct AuraApp {
 
 impl AuraApp {
     pub fn new(data_dir: PathBuf) -> Self {
+        let legacy_model = data_dir.join("models").join("Qwen2.5-1.5B-Instruct-Q4_K_M.gguf");
+        if legacy_model.is_file() { let _ = fs::remove_file(legacy_model); }
         let history_path = data_dir.join("chat_history.json");
         let chat_history = fs::read(&history_path)
             .ok()
