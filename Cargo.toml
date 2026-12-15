@@ -1,25 +1,16 @@
 [package]
-name = "forge_m_native"
-version = "0.3.0"
+name = "aura_ai_native"
+version = "0.1.0"
 edition = "2024"
 publish = false
 
 [lib]
-name = "forge_m_native"
+name = "aura_ai_native"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 log = "0.4"
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-sha2 = "0.10"
-aes-gcm = "0.10"
-hkdf = "0.12"
-p256 = { version = "0.13", features = ["ecdh", "pkcs8"] }
-rand_core = { version = "0.6", features = ["getrandom"] }
-base64 = "0.22"
-ureq = { version = "2.12", default-features = false, features = ["tls", "json"] }
-eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "android-native-activity", "x11", "wayland"] }
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "android-native-activity"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
 android_logger = "0.15"
@@ -33,6 +24,6 @@ strip = "symbols"
 panic = "abort"
 
 [package.metadata.android]
-package = "com.forgem.native"
-label = "CastDoo"
+package = "com.aura.offlineai"
+label = "AURA AI"
 build_targets = ["aarch64-linux-android"]

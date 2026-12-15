@@ -1,24 +1,10 @@
 #![deny(unsafe_op_in_unsafe_fn)]
-#![allow(dead_code)]
 
-//! Native Rust migration of the existing CastDoo Android client.
-//! Route IDs, scene JSON and visual tokens are ported from StreamForge's production sources.
+mod app;
+mod models;
 
-pub mod app;
-pub mod auth;
-pub mod chat;
-pub mod chat_crypto;
-pub mod design_tokens;
-pub mod motion;
-pub mod navigation;
-pub mod routes;
-pub mod scene;
-pub mod stream_config;
-pub mod stream_engine;
-pub mod session;
-
-pub const TEMP_APP_NAME: &str = "CastDoo";
-pub const TEMP_APPLICATION_ID: &str = "com.forgem.native";
+pub const APP_NAME: &str = "AURA AI";
+pub const APPLICATION_ID: &str = "com.aura.offlineai";
 
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
@@ -26,24 +12,27 @@ fn android_main(app: winit::platform::android::activity::AndroidApp) {
     android_logger::init_once(
         android_logger::Config::default().with_max_level(log::LevelFilter::Info),
     );
-    log::info!("Starting CastDoo Rust migration client");
+    log::info!("Starting AURA AI");
+
     let options = eframe::NativeOptions {
         android_app: Some(app),
         ..Default::default()
     };
+
     if let Err(error) = eframe::run_native(
-        "CastDoo",
+        APP_NAME,
         options,
-        Box::new(|_creation_context| Ok(Box::new(crate::app::CastDooApp::default()))),
+        Box::new(|_creation_context| Ok(Box::new(app::AuraApp::default()))),
     ) {
-        log::error!("CastDoo native UI exited with error: {error}");
+        log::error!("AURA AI exited with error: {error}");
     }
 }
 
 #[cfg(test)]
 mod tests {
     #[test]
-    fn temporary_identity_is_not_final_play_store_package() {
-        assert_ne!(super::TEMP_APPLICATION_ID, "com.castdoo.app");
+    fn application_identity_is_aura_ai() {
+        assert_eq!(super::APP_NAME, "AURA AI");
+        assert_eq!(super::APPLICATION_ID, "com.aura.offlineai");
     }
 }
