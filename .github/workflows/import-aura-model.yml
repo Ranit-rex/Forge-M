@@ -27,3 +27,12 @@ jobs:
           cat import-result.json
           grep -q '"ok":true' import-result.json
           echo "R2 model import confirmed."
+          MODEL_URL="https://aura-models-cdn.castdoo-dc.workers.dev/models/qwen-0.5b-q4km.gguf"
+          curl --fail --show-error --silent --head "$MODEL_URL" --output /dev/null --dump-header headers.txt
+          grep -qi '^accept-ranges: bytes' headers.txt
+          curl --fail --show-error --silent --location \
+            -H "Range: bytes=0-1023" "$MODEL_URL" \
+            --output range-test.bin --dump-header range-headers.txt
+          test "$(wc -c < range-test.bin)" -eq 1024
+          grep -qi '^content-range: bytes 0-1023/' range-headers.txt
+          echo "CDN HEAD and 1 KiB byte-range checks passed."
