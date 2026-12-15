@@ -48,7 +48,7 @@ mod tests {
 
     #[test]
     fn qwen_model_catalogue_is_available() {
-        assert_eq!(super::models::MODELS[0].name, "Qwen 2.5 1.5B");
+        assert_eq!(super::models::MODELS[0].name, "Qwen 2.5 0.5B");
         assert!(super::models::MODELS[0].recommended);
     }
 }
