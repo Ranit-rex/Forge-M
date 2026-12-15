@@ -126,7 +126,7 @@ impl AuraApp {
                     InferenceEvent::Ready => {
                         self.inference_ready = true;
                         self.inference_loading = false;
-                        self.status = "Qwen is ready. Chat works offline.".to_owned();
+                        self.status = "Qwen is ready in RAM. Prompts run locally on this phone.".to_owned();
                     }
                     InferenceEvent::Response(response) => {
                         self.chat_history.push(ChatMessage {
@@ -464,7 +464,7 @@ impl AuraApp {
         ui.add_space(16.0);
 
         for model in MODELS {
-            let is_qwen = model.id == ModelId::Qwen15B;
+            let is_qwen = model.id == ModelId::Qwen05B;
             egui::Frame::group(ui.style())
                 .fill(egui::Color32::from_rgb(24, 24, 24))
                 .stroke(egui::Stroke::new(
