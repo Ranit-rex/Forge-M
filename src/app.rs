@@ -177,6 +177,9 @@ impl AuraApp {
             })
             .collect::<Vec<_>>()
             .join("\n");
+        let transcript = transcript.chars()
+            .skip(transcript.chars().count().saturating_sub(4000))
+            .collect::<String>();
         let contextual_prompt = if transcript.is_empty() {
             prompt.clone()
         } else {
