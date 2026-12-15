@@ -6,7 +6,7 @@ use llama_cpp_2::model::params::LlamaModelParams;
 use llama_cpp_2::model::LlamaModel;
 use llama_cpp_2::sampling::LlamaSampler;
 use std::num::NonZeroU32;
-use crate::download::RemoteModel;
+use std::path::PathBuf;
 use std::pin::pin;
 use std::sync::mpsc::{self, Receiver, Sender};
 
@@ -22,7 +22,7 @@ pub enum InferenceEvent {
 }
 
 pub fn start_worker(
-    model: RemoteModel,
+    model_path: PathBuf,
 ) -> (Sender<InferenceRequest>, Receiver<InferenceEvent>) {
     let (prompt_tx, prompt_rx) = mpsc::channel::<InferenceRequest>();
     let (event_tx, event_rx) = mpsc::channel::<InferenceEvent>();
@@ -39,7 +39,7 @@ pub fn start_worker(
         };
 
         let model_params = pin!(LlamaModelParams::default());
-        let loaded_model = match LlamaModel::load_from_file(&backend, &model.path, &model_params) {
+        let loaded_model = match LlamaModel::load_from_file(&backend, &model_path, &model_params) {
             Ok(model) => model,
             Err(error) => {
                 let _ = event_tx.send(InferenceEvent::Failed(format!(
@@ -49,7 +49,6 @@ pub fn start_worker(
             }
         };
 
-        let _keep_model_memory_alive = model;
         let _ = event_tx.send(InferenceEvent::Ready);
         while let Ok(request) = prompt_rx.recv() {
             match generate(&backend, &loaded_model, &request) {
