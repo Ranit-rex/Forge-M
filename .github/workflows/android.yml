@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: aura-android-build
+  cancel-in-progress: true
+
 jobs:
   android-arm64:
     name: Build AURA native Android ARM64 APK
