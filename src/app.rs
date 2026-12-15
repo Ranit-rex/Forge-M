@@ -656,35 +656,28 @@ impl eframe::App for AuraApp {
                     .fill(egui::Color32::BLACK)
                     .inner_margin(egui::Margin::symmetric(18, 8)),
             )
-            .show(ctx, |ui| match self.tab {
-                Tab::Chat => self.chat_screen(ui),
-                Tab::Models => {
-                    egui::ScrollArea::vertical()
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| self.models_screen(ui));
+            .show(ctx, |ui| {
+                match self.tab {
+                    Tab::Chat => self.chat_screen(ui),
+                    Tab::Models => {
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| self.models_screen(ui));
+                    }
+                    Tab::Settings => {
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| self.settings_screen(ui));
+                    }
                 }
-                Tab::Settings => {
-                    egui::ScrollArea::vertical()
-                        .auto_shrink([false, false])
-                        .show(ui, |ui| self.settings_screen(ui));
-                }
-            });
-
-        if !self.status.is_empty() && self.tab != Tab::Chat {
-            egui::TopBottomPanel::bottom("status_bar")
-                .frame(
-                    egui::Frame::new()
-                        .fill(egui::Color32::BLACK)
-                        .inner_margin(egui::Margin::symmetric(16, 6)),
-                )
-                .show(ctx, |ui| {
+                if !self.status.is_empty() && self.tab != Tab::Chat {
+                    ui.add_space(8.0);
                     ui.label(
                         egui::RichText::new(&self.status)
                             .size(10.0)
                             .color(egui::Color32::from_rgb(151, 177, 201)),
                     );
-                    ui.add_space(18.0);
-                });
-        }
+                }
+            });
     }
 }
