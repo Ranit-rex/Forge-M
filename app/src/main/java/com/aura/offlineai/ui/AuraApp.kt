@@ -73,6 +73,7 @@ private data class ChatLine(val id:String=UUID.randomUUID().toString(), val user
 
 private enum class Page(val title:String) { Chat("Chat"), Models("Models"), History("History"), Settings("Settings") }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AuraApp() {
     val context = LocalContext.current
