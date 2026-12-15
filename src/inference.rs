@@ -1,0 +1,101 @@
+use anyhow::{anyhow, Context, Result};
+use llama_cpp_2::context::params::LlamaContextParams;
+use llama_cpp_2::llama_backend::LlamaBackend;
+use llama_cpp_2::llama_batch::LlamaBatch;
+use llama_cpp_2::model::params::LlamaModelParams;
+use llama_cpp_2::model::LlamaModel;
+use llama_cpp_2::sampling::LlamaSampler;
+use std::num::NonZeroU32;
+use std::path::PathBuf;
+use std::pin::pin;
+use std::sync::mpsc::{self, Receiver, Sender};
+
+pub enum InferenceEvent {
+    Ready,
+    Response(String),
+    Failed(String),
+}
+
+pub fn start_worker(model_path: PathBuf) -> (Sender<String>, Receiver<InferenceEvent>) {
+    let (prompt_tx, prompt_rx) = mpsc::channel::<String>();
+    let (event_tx, event_rx) = mpsc::channel::<InferenceEvent>();
+
+    std::thread::spawn(move || {
+        let backend = match LlamaBackend::init() {
+            Ok(backend) => backend,
+            Err(error) => {
+                let _ = event_tx.send(InferenceEvent::Failed(format!("AI runtime could not start: {error}")));
+                return;
+            }
+        };
+
+        let model_params = pin!(LlamaModelParams::default());
+        let model = match LlamaModel::load_from_file(&backend, &model_path, &model_params) {
+            Ok(model) => model,
+            Err(error) => {
+                let _ = event_tx.send(InferenceEvent::Failed(format!("Could not load model: {error}")));
+                return;
+            }
+        };
+
+        let _ = event_tx.send(InferenceEvent::Ready);
+        while let Ok(prompt) = prompt_rx.recv() {
+            match generate(&backend, &model, &prompt) {
+                Ok(response) => {
+                    if event_tx.send(InferenceEvent::Response(response)).is_err() { break; }
+                }
+                Err(error) => {
+                    if event_tx.send(InferenceEvent::Failed(error.to_string())).is_err() { break; }
+                }
+            }
+        }
+    });
+
+    (prompt_tx, event_rx)
+}
+
+fn generate(backend: &LlamaBackend, model: &LlamaModel, user_prompt: &str) -> Result<String> {
+    let prompt = format!(
+        "<|im_start|>system\nYou are AURA AI, a helpful, clear and friendly assistant. Answer accurately.\n<|im_end|>\n<|im_start|>user\n{user_prompt}\n<|im_end|>\n<|im_start|>assistant\n"
+    );
+    let tokens = model.vocab().tokenize(prompt.as_bytes(), true, true);
+    if tokens.is_empty() { return Err(anyhow!("The prompt produced no tokens.")); }
+
+    let max_context = NonZeroU32::new(2048).context("invalid context size")?;
+    let context_params = LlamaContextParams::default()
+        .with_n_ctx(Some(max_context))
+        .with_n_threads(4)
+        .with_n_threads_batch(4);
+    let mut context = model.new_context(backend, context_params)
+        .context("Could not create model context")?;
+
+    if tokens.len() >= context.n_ctx() as usize {
+        return Err(anyhow!("This message is too long for the current context window."));
+    }
+
+    let mut batch = LlamaBatch::new(512, 1);
+    let last_index = (tokens.len() - 1) as i32;
+    for (index, token) in (0_i32..).zip(tokens.into_iter()) {
+        batch.add(token, index, &[0], index == last_index)?;
+    }
+    context.decode(&mut batch).context("Prompt evaluation failed")?;
+
+    let mut sampler = LlamaSampler::chain_simple([LlamaSampler::greedy()]);
+    let mut output = String::new();
+    let mut current = batch.n_tokens();
+
+    while current < 1536 {
+        let token = sampler.sample(&context, batch.n_tokens() - 1);
+        sampler.accept(token);
+        if model.vocab().is_eog(token) { break; }
+
+        let piece = model.vocab().token_to_piece(token, true, None);
+        output.push_str(&String::from_utf8_lossy(&piece));
+        batch.clear();
+        batch.add(token, current, &[0], true)?;
+        context.decode(&mut batch).context("Token generation failed")?;
+        current += 1;
+    }
+
+    Ok(output.trim().to_owned())
+}
