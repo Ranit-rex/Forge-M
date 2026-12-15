@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -138,9 +139,10 @@ fun AuraApp() {
         }
     }
 
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     Scaffold(
         containerColor=Ink,
-        contentWindowInsets=WindowInsets(0),
+        contentWindowInsets=WindowInsets(0,0,0,0),
         topBar={
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal=18.dp, vertical=12.dp), verticalAlignment=Alignment.CenterVertically) {
                 Box(Modifier.size(38.dp).clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(listOf(Blue,Violet,Pink))), contentAlignment=Alignment.Center) {
@@ -164,7 +166,7 @@ fun AuraApp() {
             }
         },
         bottomBar={
-            NavigationBar(containerColor=Ink,contentColor=White,windowInsets=WindowInsets.navigationBars) {
+            if (!imeVisible) NavigationBar(containerColor=Ink,contentColor=White,windowInsets=WindowInsets.navigationBars) {
                 listOf(Page.Chat,Page.Models,Page.History,Page.Settings).forEach { p ->
                     val icon=when(p){Page.Chat->Icons.Default.SmartToy;Page.Models->Icons.Default.Memory;Page.History->Icons.Default.History;Page.Settings->Icons.Default.Settings}
                     NavigationBarItem(selected=page==p,onClick={page=p},icon={Icon(icon,null)},label={Text(p.title,fontSize=10.sp)},colors=NavigationBarItemDefaults.colors(selectedIconColor=Blue,selectedTextColor=Blue,indicatorColor=Panel2,unselectedIconColor=Muted,unselectedTextColor=Muted))
@@ -334,8 +336,8 @@ private fun ModelsPage(selected:String,isInstalled:(LocalModel)->Boolean,downloa
 @Composable private fun ModelLogo(model:LocalModel,size:Int) {
     Surface(color=Panel2,shape=RoundedCornerShape(14.dp),border=BorderStroke(1.dp,Stroke),modifier=Modifier.size(size.dp)) {
         Box(contentAlignment=Alignment.Center) {
-            AsyncImage(model=model.logoUrl,contentDescription="${model.family} logo",modifier=Modifier.fillMaxSize().padding(7.dp))
             Text(model.family.take(1),fontSize=11.sp,color=White,fontWeight=FontWeight.Bold)
+            AsyncImage(model=model.logoUrl,contentDescription="${model.family} logo",modifier=Modifier.fillMaxSize().padding(7.dp))
         }
     }
 }
