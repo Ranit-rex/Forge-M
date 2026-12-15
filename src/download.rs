@@ -60,7 +60,7 @@ fn stream_to_ram(url: &str, sender: Sender<DownloadEvent>) {
         let total = response.content_length();
 
         if let (Some(size), Some(available)) = (total, available_memory_bytes()) {
-            let required = size.saturating_mul(13) / 10 + 256 * 1024 * 1024;
+            let required = size.saturating_mul(2) + 384 * 1024 * 1024;
             if available < required {
                 return Err(anyhow!(
                     "Not enough free RAM. About {} MB is required; {} MB is available.",
