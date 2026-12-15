@@ -17,6 +17,8 @@ object ModelCatalog {
         LocalModel("glm47-flash","GLM 4.7 Flash","GLM","Z.ai","Very large",0,"GGUF varies",null,"https://huggingface.co/THUDM.png","No phone-sized quant validated for this catalogue yet.",false),
         LocalModel("qwen3-next","Qwen3-Next 80B A3B","Next","Qwen","Very large",0,"GGUF varies",null,"https://huggingface.co/Qwen.png","The identified Next model is far beyond typical phone memory.",false),
         LocalModel("zeta-unknown","Zeta","Zeta","Unconfirmed","—",0,"—",null,"https://huggingface.co/huggingface.png","Several projects use this name. Exact model required.",false),
-        LocalModel("supernova-unknown","Supernova","Supernova","Unconfirmed","—",0,"—",null,"https://huggingface.co/huggingface.png","Exact model is unclear; no download link added.",false)
+        LocalModel("supernova-unknown","Supernova","Supernova","Unconfirmed","—",0,"—",null,"https://huggingface.co/huggingface.png","Exact model is unclear; no download link added.",false),
+        LocalModel("jan-app","Jan","Jan","Jan","—",0,"App","https://jan.ai","https://jan.ai","Jan is an AI desktop app, not a GGUF model family.",false),
+        LocalModel("chatgpt-cloud","ChatGPT","ChatGPT","OpenAI","—",0,"Cloud","https://chatgpt.com","https://huggingface.co/openai.png","ChatGPT is a hosted product; OpenAI does not publish downloadable ChatGPT GGUF weights.",false)
     )
 }
