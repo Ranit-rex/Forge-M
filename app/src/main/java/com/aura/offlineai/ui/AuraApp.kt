@@ -119,7 +119,10 @@ fun AuraApp() {
         scope.launch {
             try {
                 localEngine.state.first { it is InferenceEngine.State.Initialized || it is InferenceEngine.State.ModelReady || it is InferenceEngine.State.Error }
-                if (localEngine.state.value is InferenceEngine.State.ModelReady) localEngine.cleanUp()
+                when (localEngine.state.value) {
+                    is InferenceEngine.State.ModelReady, is InferenceEngine.State.Error -> localEngine.cleanUp()
+                    else -> Unit
+                }
                 localEngine.loadModel(modelFile(model).absolutePath)
                 localEngine.setSystemPrompt("You are AURA, a helpful, clear and thoughtful AI assistant. Answer accurately. If unsure, say so.")
                 selected=model.id
