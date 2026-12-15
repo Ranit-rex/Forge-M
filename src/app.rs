@@ -169,8 +169,21 @@ impl AuraApp {
     fn send_prompt(&mut self) {
         let prompt = self.chat_input.trim().to_owned();
         if prompt.is_empty() || self.inference_busy || !self.inference_ready { return; }
+        let transcript = self.chat_history.iter().rev().take(8).collect::<Vec<_>>()
+            .into_iter().rev()
+            .map(|message| {
+                let speaker = if message.role == Role::User { "User" } else { "AURA AI" };
+                format!("{speaker}: {}", message.content)
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        let contextual_prompt = if transcript.is_empty() {
+            prompt.clone()
+        } else {
+            format!("Continue this conversation using the context below.\n{transcript}\nUser: {prompt}")
+        };
         if let Some(sender) = &self.inference_tx {
-            if sender.send(prompt.clone()).is_ok() {
+            if sender.send(contextual_prompt).is_ok() {
                 self.chat_history.push(ChatMessage { role: Role::User, content: prompt });
                 self.save_history();
                 self.chat_input.clear();

@@ -73,7 +73,7 @@ fn generate(backend: &LlamaBackend, model: &LlamaModel, user_prompt: &str) -> Re
         return Err(anyhow!("This message is too long for the current context window."));
     }
 
-    let mut batch = LlamaBatch::new(512, 1);
+    let mut batch = LlamaBatch::new(2048, 1);
     let last_index = (tokens.len() - 1) as i32;
     for (index, token) in (0_i32..).zip(tokens.into_iter()) {
         batch.add(token, index, &[0], index == last_index)?;
