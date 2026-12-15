@@ -41,6 +41,10 @@ object ModelDownloader {
                     }
                 }
                 check(partial.length() > 1_000_000L) { "The downloaded file is too small to be a GGUF model." }
+                val magic = ByteArray(4)
+                partial.inputStream().use { input ->
+                    check(input.read(magic) == 4 && String(magic, Charsets.US_ASCII) == "GGUF") { "This file is not a valid GGUF model." }
+                }
                 if (total > 0) check(partial.length() == total) { "Download incomplete. Please retry." }
                 if (destination.exists()) destination.delete()
                 check(partial.renameTo(destination)) { "Could not save model to app storage." }
