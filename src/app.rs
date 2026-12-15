@@ -25,6 +25,7 @@ pub struct AuraApp {
     inference_tx: Option<Sender<String>>,
     inference_rx: Option<Receiver<InferenceEvent>>,
     inference_ready: bool,
+    inference_loading: bool,
     inference_busy: bool,
     status: String,
 }
@@ -45,6 +46,7 @@ impl AuraApp {
             inference_tx: None,
             inference_rx: None,
             inference_ready: false,
+            inference_loading: false,
             inference_busy: false,
             status: "Choose a model to begin.".to_owned(),
         };
@@ -103,6 +105,7 @@ impl AuraApp {
                 match event {
                     InferenceEvent::Ready => {
                         self.inference_ready = true;
+                        self.inference_loading = false;
                         self.status = "Qwen is ready. Chat works offline.".to_owned();
                     }
                     InferenceEvent::Response(response) => {
@@ -112,6 +115,7 @@ impl AuraApp {
                     InferenceEvent::Failed(error) => {
                         self.status = error;
                         self.inference_ready = false;
+                        self.inference_loading = false;
                         self.inference_busy = false;
                     }
                 }
@@ -126,6 +130,7 @@ impl AuraApp {
         let (sender, receiver) = inference::start_worker(model_path);
         self.inference_tx = Some(sender);
         self.inference_rx = Some(receiver);
+        self.inference_loading = true;
         self.status = "Loading Qwen into phone memory…".to_owned();
     }
 
@@ -279,8 +284,8 @@ impl AuraApp {
                     ui.label(egui::RichText::new(model.size).size(10.0).color(egui::Color32::from_rgb(151, 177, 201)));
                     ui.add_space(8.0);
                     if is_qwen {
-                        let button_label = if self.inference_ready { "Installed · Ready" } else if self.download_busy { "Downloading…" } else { "Download model" };
-                        if ui.add_enabled(!self.download_busy && !self.inference_ready, egui::Button::new(button_label)).clicked() {
+                        let button_label = if self.inference_ready { "Installed · Ready" } else if self.inference_loading { "Loading model…" } else if self.download_busy { "Downloading…" } else { "Download model" };
+                        if ui.add_enabled(!self.download_busy && !self.inference_loading && !self.inference_ready, egui::Button::new(button_label)).clicked() {
                             self.start_qwen_download();
                         }
                         if self.download_busy {
