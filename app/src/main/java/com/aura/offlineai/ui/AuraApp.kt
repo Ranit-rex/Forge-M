@@ -56,6 +56,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.io.File
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.UUID
 
 private val Ink = Color(0xFF090B10)
@@ -98,8 +100,17 @@ fun AuraApp() {
 
     LaunchedEffect(Unit) {
         downloaded = ModelCatalog.models.count { isInstalled(it) }
+        val saved = runCatching { JSONArray(prefs.getString("chat_history", "[]")) }.getOrNull()
+        if (saved != null) lines = (0 until saved.length()).mapNotNull { index ->
+            saved.optJSONObject(index)?.let { ChatLine(user = it.optBoolean("user"), text = it.optString("text")) }
+        }
         runCatching { engine = AiChat.getInferenceEngine(context.applicationContext) }
             .onFailure { modelError = it.message ?: "Could not start local engine." }
+    }
+    LaunchedEffect(lines) {
+        val saved = JSONArray()
+        lines.forEach { saved.put(JSONObject().put("user", it.user).put("text", it.text)) }
+        prefs.edit().putString("chat_history", saved.toString()).apply()
     }
 
     fun loadModel(model:LocalModel) {
@@ -108,7 +119,8 @@ fun AuraApp() {
         loadingModel = true; engineReady=false; modelError=null
         scope.launch {
             try {
-                localEngine.state.first { it is InferenceEngine.State.Initialized || it is InferenceEngine.State.Error }
+                localEngine.state.first { it is InferenceEngine.State.Initialized || it is InferenceEngine.State.ModelReady || it is InferenceEngine.State.Error }
+                if (localEngine.state.value is InferenceEngine.State.ModelReady) localEngine.cleanUp()
                 localEngine.loadModel(modelFile(model).absolutePath)
                 localEngine.setSystemPrompt("You are AURA, a helpful, clear and thoughtful AI assistant. Answer accurately. If unsure, say so.")
                 selected=model.id
