@@ -1,198 +1,329 @@
+use crate::download::{self, DownloadEvent};
+use crate::inference::{self, InferenceEvent};
 use crate::models::{ModelId, MODELS};
 use eframe::egui;
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, Sender};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Tab {
-    Chat,
-    Models,
-    Settings,
-}
+enum Tab { Chat, Models, Settings }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Role { User, Assistant }
+
+struct ChatMessage { role: Role, content: String }
 
 pub struct AuraApp {
+    models_dir: PathBuf,
     tab: Tab,
     selected_model: ModelId,
-    prompt: String,
-}
-
-impl Default for AuraApp {
-    fn default() -> Self {
-        Self {
-            tab: Tab::Chat,
-            selected_model: ModelId::Qwen15B,
-            prompt: String::new(),
-        }
-    }
+    chat_input: String,
+    chat_history: Vec<ChatMessage>,
+    download_rx: Option<Receiver<DownloadEvent>>,
+    download_progress: Option<(u64, Option<u64>)>,
+    download_busy: bool,
+    inference_tx: Option<Sender<String>>,
+    inference_rx: Option<Receiver<InferenceEvent>>,
+    inference_ready: bool,
+    inference_busy: bool,
+    status: String,
 }
 
 impl AuraApp {
+    pub fn new(data_dir: PathBuf) -> Self {
+        let models_dir = data_dir.join("models");
+        let model_path = models_dir.join("Qwen2.5-1.5B-Instruct-Q4_K_M.gguf");
+        let mut app = Self {
+            models_dir,
+            tab: Tab::Chat,
+            selected_model: ModelId::Qwen15B,
+            chat_input: String::new(),
+            chat_history: Vec::new(),
+            download_rx: None,
+            download_progress: None,
+            download_busy: false,
+            inference_tx: None,
+            inference_rx: None,
+            inference_ready: false,
+            inference_busy: false,
+            status: "Choose a model to begin.".to_owned(),
+        };
+        if model_path.is_file() { app.start_inference(model_path); }
+        app
+    }
+
     fn apply_theme(ctx: &egui::Context) {
         let mut visuals = egui::Visuals::dark();
-        visuals.panel_fill = egui::Color32::from_rgb(10, 12, 17);
-        visuals.window_fill = egui::Color32::from_rgb(18, 21, 28);
-        visuals.extreme_bg_color = egui::Color32::from_rgb(7, 9, 13);
-        visuals.faint_bg_color = egui::Color32::from_rgb(24, 28, 36);
-        visuals.widgets.noninteractive.bg_fill = egui::Color32::from_rgb(21, 25, 33);
-        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(29, 35, 45);
-        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(39, 48, 62);
-        visuals.widgets.active.bg_fill = egui::Color32::from_rgb(65, 105, 150);
-        visuals.selection.bg_fill = egui::Color32::from_rgb(53, 105, 160);
-        visuals.widgets.noninteractive.fg_stroke.color = egui::Color32::from_rgb(222, 228, 237);
-        visuals.widgets.inactive.fg_stroke.color = egui::Color32::from_rgb(226, 232, 240);
+        visuals.panel_fill = egui::Color32::from_rgb(0, 0, 0);
+        visuals.window_fill = egui::Color32::from_rgb(24, 24, 24);
+        visuals.extreme_bg_color = egui::Color32::from_rgb(0, 0, 0);
+        visuals.faint_bg_color = egui::Color32::from_rgb(31, 31, 31);
+        visuals.widgets.noninteractive.bg_fill = egui::Color32::from_rgb(31, 31, 31);
+        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(39, 39, 39);
+        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(49, 49, 49);
+        visuals.widgets.active.bg_fill = egui::Color32::from_rgb(66, 103, 139);
+        visuals.selection.bg_fill = egui::Color32::from_rgb(66, 116, 158);
+        visuals.widgets.noninteractive.fg_stroke.color = egui::Color32::from_rgb(235, 238, 243);
+        visuals.widgets.inactive.fg_stroke.color = egui::Color32::from_rgb(235, 238, 243);
         visuals.widgets.hovered.fg_stroke.color = egui::Color32::WHITE;
         visuals.widgets.active.fg_stroke.color = egui::Color32::WHITE;
         ctx.set_visuals(visuals);
     }
 
+    fn poll_background_tasks(&mut self, ctx: &egui::Context) {
+        if let Some(receiver) = self.download_rx.take() {
+            let mut keep_receiver = true;
+            while let Ok(event) = receiver.try_recv() {
+                match event {
+                    DownloadEvent::Progress { downloaded, total } => {
+                        self.download_progress = Some((downloaded, total));
+                    }
+                    DownloadEvent::Complete(path) => {
+                        self.download_busy = false;
+                        self.download_progress = None;
+                        self.status = "Model installed. Loading the local AI engine…".to_owned();
+                        self.start_inference(path);
+                        keep_receiver = false;
+                        break;
+                    }
+                    DownloadEvent::Failed(error) => {
+                        self.download_busy = false;
+                        self.download_progress = None;
+                        self.status = format!("Download failed: {error}");
+                        keep_receiver = false;
+                        break;
+                    }
+                }
+            }
+            if keep_receiver { self.download_rx = Some(receiver); }
+        }
+
+        if let Some(receiver) = self.inference_rx.take() {
+            while let Ok(event) = receiver.try_recv() {
+                match event {
+                    InferenceEvent::Ready => {
+                        self.inference_ready = true;
+                        self.status = "Qwen is ready. Chat works offline.".to_owned();
+                    }
+                    InferenceEvent::Response(response) => {
+                        self.chat_history.push(ChatMessage { role: Role::Assistant, content: response });
+                        self.inference_busy = false;
+                    }
+                    InferenceEvent::Failed(error) => {
+                        self.status = error;
+                        self.inference_ready = false;
+                        self.inference_busy = false;
+                    }
+                }
+            }
+            self.inference_rx = Some(receiver);
+        }
+        ctx.request_repaint_after(std::time::Duration::from_millis(120));
+    }
+
+    fn start_inference(&mut self, model_path: PathBuf) {
+        if !model_path.is_file() { return; }
+        let (sender, receiver) = inference::start_worker(model_path);
+        self.inference_tx = Some(sender);
+        self.inference_rx = Some(receiver);
+        self.status = "Loading Qwen into phone memory…".to_owned();
+    }
+
+    fn start_qwen_download(&mut self) {
+        let model = MODELS[0];
+        let (Some(url), Some(hash), Some(filename)) = (model.download_url, model.sha256, model.filename) else { return; };
+        let destination = self.models_dir.join(filename);
+        if destination.is_file() {
+            self.start_inference(destination);
+            return;
+        }
+        self.download_rx = Some(download::start_model_download(url, hash, destination));
+        self.download_busy = true;
+        self.download_progress = Some((0, None));
+        self.status = "Downloading Qwen. Keep the app open until it finishes.".to_owned();
+    }
+
+    fn send_prompt(&mut self) {
+        let prompt = self.chat_input.trim().to_owned();
+        if prompt.is_empty() || self.inference_busy || !self.inference_ready { return; }
+        if let Some(sender) = &self.inference_tx {
+            if sender.send(prompt.clone()).is_ok() {
+                self.chat_history.push(ChatMessage { role: Role::User, content: prompt });
+                self.chat_input.clear();
+                self.inference_busy = true;
+            } else {
+                self.status = "AI worker stopped. Restart the app to reload the model.".to_owned();
+            }
+        }
+    }
+
     fn header(&self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.heading(egui::RichText::new("AURA").size(25.0).strong().color(egui::Color32::WHITE));
-            ui.label(egui::RichText::new("AI").size(25.0).strong().color(egui::Color32::from_rgb(116, 174, 226)));
+            ui.label(egui::RichText::new("AURA").size(24.0).strong().color(egui::Color32::WHITE));
+            ui.label(egui::RichText::new("AI").size(24.0).strong().color(egui::Color32::from_rgb(133, 174, 205)));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(egui::RichText::new("ON DEVICE · PRIVATE").size(10.0).strong().color(egui::Color32::from_rgb(133, 190, 160)));
+                let (label, color) = if self.inference_ready {
+                    ("LOCAL AI READY", egui::Color32::from_rgb(139, 190, 155))
+                } else if self.download_busy {
+                    ("DOWNLOADING MODEL", egui::Color32::from_rgb(224, 190, 120))
+                } else {
+                    ("ON DEVICE", egui::Color32::from_rgb(150, 165, 181))
+                };
+                ui.label(egui::RichText::new(label).size(9.0).strong().color(color));
             });
         });
-        ui.add_space(8.0);
-        ui.separator();
     }
 
     fn navigation(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             for (tab, label) in [(Tab::Chat, "Chat"), (Tab::Models, "Models"), (Tab::Settings, "Settings")] {
-                let selected = self.tab == tab;
-                if ui.selectable_label(selected, egui::RichText::new(label).size(14.0).strong()).clicked() {
+                if ui.selectable_label(self.tab == tab, egui::RichText::new(label).size(14.0).strong()).clicked() {
                     self.tab = tab;
                 }
             }
         });
-        ui.add_space(12.0);
     }
 
     fn chat_screen(&mut self, ui: &mut egui::Ui) {
-        ui.vertical_centered(|ui| {
-            ui.add_space(28.0);
-            ui.label(egui::RichText::new("Your AI. Your phone.").size(25.0).strong());
-            ui.add_space(6.0);
-            ui.label(egui::RichText::new("Private conversations, powered on your device.").size(13.0).color(egui::Color32::from_rgb(155, 165, 180)));
-            ui.add_space(24.0);
-        });
-
-        egui::Frame::group(ui.style())
-            .fill(egui::Color32::from_rgb(20, 25, 33))
-            .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(43, 51, 64)))
-            .corner_radius(egui::CornerRadius::same(16))
-            .inner_margin(egui::Margin::same(18))
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    ui.label(egui::RichText::new("✦").size(22.0).color(egui::Color32::from_rgb(116, 174, 226)));
-                    ui.vertical(|ui| {
-                        ui.label(egui::RichText::new("No model installed yet").size(16.0).strong());
-                        ui.label(egui::RichText::new("Choose a model to start your first offline chat.").size(12.0).color(egui::Color32::from_rgb(155, 165, 180)));
-                    });
+        ui.add_space(8.0);
+        if self.chat_history.is_empty() {
+            ui.vertical_centered(|ui| {
+                ui.add_space(34.0);
+                ui.label(egui::RichText::new("Your AI. Your phone.").size(25.0).strong());
+                ui.add_space(6.0);
+                ui.label(egui::RichText::new("Private AI conversations, right on your device.").size(12.0).color(egui::Color32::from_rgb(170, 178, 190)));
+                ui.add_space(26.0);
+            });
+            egui::Frame::group(ui.style())
+                .fill(egui::Color32::from_rgb(24, 24, 24))
+                .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(58, 64, 74)))
+                .corner_radius(egui::CornerRadius::same(16))
+                .inner_margin(egui::Margin::same(18))
+                .show(ui, |ui| {
+                    ui.label(egui::RichText::new(if self.inference_ready { "Qwen is ready" } else { "Start with your first model" }).size(16.0).strong());
+                    ui.add_space(5.0);
+                    ui.label(egui::RichText::new(if self.inference_ready { "Ask a question below to start chatting." } else { "Download the recommended model once. After that, chat without internet." }).size(12.0).color(egui::Color32::from_rgb(170, 178, 190)));
+                    ui.add_space(12.0);
+                    if !self.inference_ready && ui.add_sized([ui.available_width(), 44.0], egui::Button::new("Explore models")).clicked() {
+                        self.tab = Tab::Models;
+                    }
                 });
-                ui.add_space(14.0);
-                if ui.add_sized([ui.available_width(), 44.0], egui::Button::new(egui::RichText::new("Explore AI models  →").strong())).clicked() {
-                    self.tab = Tab::Models;
+        } else {
+            egui::ScrollArea::vertical().stick_to_bottom(true).show(ui, |ui| {
+                for message in &self.chat_history {
+                    let is_user = message.role == Role::User;
+                    let fill = if is_user { egui::Color32::from_rgb(37, 55, 72) } else { egui::Color32::from_rgb(24, 24, 24) };
+                    egui::Frame::group(ui.style())
+                        .fill(fill)
+                        .stroke(egui::Stroke::new(1.0, egui::Color32::from_rgb(54, 61, 72)))
+                        .corner_radius(egui::CornerRadius::same(14))
+                        .inner_margin(egui::Margin::same(12))
+                        .show(ui, |ui| {
+                            ui.label(egui::RichText::new(if is_user { "YOU" } else { "AURA AI" }).size(9.0).strong().color(egui::Color32::from_rgb(157, 184, 208)));
+                            ui.add_space(4.0);
+                            ui.label(egui::RichText::new(&message.content).size(14.0));
+                        });
+                    ui.add_space(8.0);
+                }
+                if self.inference_busy {
+                    ui.label(egui::RichText::new("AURA is thinking…").size(12.0).color(egui::Color32::from_rgb(170, 178, 190)));
                 }
             });
-
-        ui.add_space(22.0);
-        ui.label(egui::RichText::new("WHAT YOU CAN DO").size(10.0).strong().color(egui::Color32::from_rgb(130, 145, 164)));
-        ui.add_space(8.0);
-        for (title, detail) in [
-            ("Ask anything", "Get help with ideas, learning and everyday questions."),
-            ("Work with documents", "Summarize and understand files on your phone."),
-            ("Keep your chats private", "Your prompts stay on device when local inference is enabled."),
-        ] {
-            ui.horizontal(|ui| {
-                ui.label(egui::RichText::new("•").size(18.0).color(egui::Color32::from_rgb(116, 174, 226)));
-                ui.vertical(|ui| {
-                    ui.label(egui::RichText::new(title).strong().size(13.0));
-                    ui.label(egui::RichText::new(detail).size(11.0).color(egui::Color32::from_rgb(155, 165, 180)));
-                });
-            });
-            ui.add_space(9.0);
         }
 
-        ui.add_space(12.0);
-        ui.add_enabled_ui(false, |ui| {
-            ui.add(egui::TextEdit::singleline(&mut self.prompt).hint_text("Install a model to start chatting…").desired_width(f32::INFINITY));
+        ui.add_space(8.0);
+        ui.horizontal(|ui| {
+            let enabled = self.inference_ready && !self.inference_busy;
+            let response = ui.add_enabled(
+                enabled,
+                egui::TextEdit::singleline(&mut self.chat_input)
+                    .hint_text(if self.inference_ready { "Message AURA AI…" } else { "Install a model to start chatting…" })
+                    .desired_width(f32::INFINITY),
+            );
+            let send_clicked = ui.add_enabled(enabled, egui::Button::new("Send")).clicked();
+            if enabled && response.lost_focus() && ui.input(|input| input.key_pressed(egui::Key::Enter)) {
+                self.send_prompt();
+            } else if send_clicked {
+                self.send_prompt();
+            }
         });
-        ui.label(egui::RichText::new("Chat generation will be enabled after the local inference runtime is integrated.").size(10.0).color(egui::Color32::from_rgb(130, 145, 164)));
     }
 
     fn models_screen(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Choose your model");
-        ui.label(egui::RichText::new("Models are separate downloads, so the app stays small.").size(12.0).color(egui::Color32::from_rgb(155, 165, 180)));
-        ui.add_space(16.0);
+        ui.heading("AI models");
+        ui.label(egui::RichText::new("Choose a model to download to this phone.").size(12.0).color(egui::Color32::from_rgb(170, 178, 190)));
+        ui.add_space(14.0);
 
         for model in MODELS {
-            let selected = self.selected_model == model.id;
+            let is_qwen = model.id == ModelId::Qwen15B;
             egui::Frame::group(ui.style())
-                .fill(if selected { egui::Color32::from_rgb(24, 34, 47) } else { egui::Color32::from_rgb(18, 22, 29) })
-                .stroke(egui::Stroke::new(if selected { 1.5 } else { 1.0 }, if selected { egui::Color32::from_rgb(83, 139, 194) } else { egui::Color32::from_rgb(43, 51, 64) }))
+                .fill(egui::Color32::from_rgb(24, 24, 24))
+                .stroke(egui::Stroke::new(1.0, if model.recommended { egui::Color32::from_rgb(80, 116, 145) } else { egui::Color32::from_rgb(58, 64, 74) }))
                 .corner_radius(egui::CornerRadius::same(14))
                 .inner_margin(egui::Margin::same(14))
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.vertical(|ui| {
                             ui.label(egui::RichText::new(model.name).size(15.0).strong());
-                            ui.label(egui::RichText::new(model.family).size(10.0).color(egui::Color32::from_rgb(143, 165, 190)));
+                            ui.label(egui::RichText::new(model.family).size(10.0).color(egui::Color32::from_rgb(151, 177, 201)));
                         });
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if model.recommended {
-                                ui.label(egui::RichText::new("RECOMMENDED").size(9.0).strong().color(egui::Color32::from_rgb(133, 190, 160)));
+                                ui.label(egui::RichText::new("RECOMMENDED").size(9.0).strong().color(egui::Color32::from_rgb(139, 190, 155)));
                             }
                         });
                     });
                     ui.add_space(8.0);
-                    ui.label(egui::RichText::new(model.description).size(11.0).color(egui::Color32::from_rgb(173, 182, 195)));
+                    ui.label(egui::RichText::new(model.description).size(11.0).color(egui::Color32::from_rgb(180, 187, 198)));
                     ui.add_space(8.0);
-                    ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(model.size).size(10.0).color(egui::Color32::from_rgb(143, 165, 190)));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.small_button(if selected { "Selected" } else { "Select" }).clicked() {
-                                self.selected_model = model.id;
+                    ui.label(egui::RichText::new(model.size).size(10.0).color(egui::Color32::from_rgb(151, 177, 201)));
+                    ui.add_space(8.0);
+                    if is_qwen {
+                        let button_label = if self.inference_ready { "Installed · Ready" } else if self.download_busy { "Downloading…" } else { "Download model" };
+                        if ui.add_enabled(!self.download_busy && !self.inference_ready, egui::Button::new(button_label)).clicked() {
+                            self.start_qwen_download();
+                        }
+                        if self.download_busy {
+                            if let Some((downloaded, total)) = self.download_progress {
+                                if let Some(total) = total.filter(|value| *value > 0) {
+                                    ui.add(egui::ProgressBar::new(downloaded as f32 / total as f32).show_percentage());
+                                }
+                                let downloaded_mb = downloaded / (1024 * 1024);
+                                let total_text = total.map(|value| format!(" / {} MB", value / (1024 * 1024))).unwrap_or_default();
+                                ui.label(egui::RichText::new(format!("{downloaded_mb} MB{total_text}")).size(10.0).color(egui::Color32::from_rgb(170, 178, 190)));
                             }
-                        });
-                    });
+                        }
+                    } else {
+                        ui.add_enabled(false, egui::Button::new("Coming soon"));
+                    }
                 });
             ui.add_space(10.0);
         }
-
-        ui.add_space(8.0);
-        ui.label(egui::RichText::new("Model downloads and local inference are being added next. No model is downloaded by this build yet.").size(10.0).color(egui::Color32::from_rgb(130, 145, 164)));
     }
 
     fn settings_screen(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Settings");
-        ui.label(egui::RichText::new("AURA AI is being built for private, on device use.").size(12.0).color(egui::Color32::from_rgb(155, 165, 180)));
-        ui.add_space(16.0);
-        setting_row(ui, "AI processing", "On device only · planned");
+        ui.heading("Privacy and settings");
+        ui.add_space(12.0);
+        setting_row(ui, "AI inference", "On this device");
         setting_row(ui, "Account", "Not required");
         setting_row(ui, "Cloud AI APIs", "Not used");
-        setting_row(ui, "Selected model", match self.selected_model {
-            ModelId::Qwen15B => "Qwen 2.5 1.5B",
-            ModelId::Gemma1B => "Gemma 3 1B",
-            ModelId::Llama3B => "Llama 3.2 3B",
-        });
-        ui.add_space(16.0);
-        ui.label(egui::RichText::new("Privacy note").strong().size(14.0));
-        ui.label(egui::RichText::new("The app shell does not send chat prompts anywhere. Local model execution, private model storage and chat history will be connected in upcoming milestones.").size(11.0).color(egui::Color32::from_rgb(155, 165, 180)));
-        ui.add_space(20.0);
-        ui.label(egui::RichText::new("AURA AI · Early development build").size(10.0).color(egui::Color32::from_rgb(120, 132, 148)));
+        setting_row(ui, "Model storage", "Private app storage");
+        setting_row(ui, "Selected model", "Qwen 2.5 1.5B");
+        ui.add_space(14.0);
+        ui.label(egui::RichText::new("Your prompts are processed locally. Internet is used only when you choose to download a model or update the app.").size(12.0).color(egui::Color32::from_rgb(170, 178, 190)));
     }
 }
 
 fn setting_row(ui: &mut egui::Ui, title: &str, value: &str) {
     egui::Frame::group(ui.style())
-        .fill(egui::Color32::from_rgb(18, 22, 29))
+        .fill(egui::Color32::from_rgb(24, 24, 24))
         .corner_radius(egui::CornerRadius::same(10))
         .inner_margin(egui::Margin::symmetric(12, 10))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.label(egui::RichText::new(title).size(12.0).strong());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(egui::RichText::new(value).size(11.0).color(egui::Color32::from_rgb(155, 165, 180)));
+                    ui.label(egui::RichText::new(value).size(11.0).color(egui::Color32::from_rgb(170, 178, 190)));
                 });
             });
         });
@@ -202,22 +333,30 @@ fn setting_row(ui: &mut egui::Ui, title: &str, value: &str) {
 impl eframe::App for AuraApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         Self::apply_theme(ctx);
+        self.poll_background_tasks(ctx);
+
         egui::TopBottomPanel::top("top_bar")
-            .frame(egui::Frame::new().fill(egui::Color32::from_rgb(10, 12, 17)).inner_margin(egui::Margin::symmetric(18, 14)))
+            .frame(egui::Frame::new().fill(egui::Color32::BLACK).inner_margin(egui::Margin::symmetric(18, 14)))
             .show(ctx, |ui| self.header(ui));
 
         egui::TopBottomPanel::bottom("navigation")
-            .frame(egui::Frame::new().fill(egui::Color32::from_rgb(10, 12, 17)).inner_margin(egui::Margin::symmetric(18, 12)))
+            .frame(egui::Frame::new().fill(egui::Color32::BLACK).inner_margin(egui::Margin::symmetric(18, 12)))
             .show(ctx, |ui| self.navigation(ui));
 
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(egui::Color32::from_rgb(10, 12, 17)).inner_margin(egui::Margin::symmetric(18, 12)))
+            .frame(egui::Frame::new().fill(egui::Color32::BLACK).inner_margin(egui::Margin::symmetric(18, 12)))
             .show(ctx, |ui| {
-                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| match self.tab {
-                    Tab::Chat => self.chat_screen(ui),
-                    Tab::Models => self.models_screen(ui),
-                    Tab::Settings => self.settings_screen(ui),
+                egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                    match self.tab {
+                        Tab::Chat => self.chat_screen(ui),
+                        Tab::Models => self.models_screen(ui),
+                        Tab::Settings => self.settings_screen(ui),
+                    }
                 });
+                if !self.status.is_empty() {
+                    ui.add_space(8.0);
+                    ui.label(egui::RichText::new(&self.status).size(10.0).color(egui::Color32::from_rgb(151, 177, 201)));
+                }
             });
     }
 }
