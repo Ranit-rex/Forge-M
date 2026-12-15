@@ -45,7 +45,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.aura.offlineai.data.LocalModel
 import com.aura.offlineai.data.ModelCatalog
@@ -336,7 +335,7 @@ private fun ModelsPage(selected:String,isInstalled:(LocalModel)->Boolean,downloa
                                 else -> Text("Not phone-ready",fontSize=10.sp,color=Muted)
                             }
                         }
-                        if(downloading==model.id) { Spacer(Modifier.height(8.dp));LinearProgressIndicator(progress={progress.coerceIn(0f,1f)},modifier=Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),color=Blue,trackColor=Panel2) }
+                        if(downloading==model.id) { Spacer(Modifier.height(8.dp));LinearProgressIndicator(progress=progress.coerceIn(0f,1f),modifier=Modifier.fillMaxWidth().height(4.dp).clip(CircleShape),color=Blue,trackColor=Panel2) }
                     }
                 }
             }
