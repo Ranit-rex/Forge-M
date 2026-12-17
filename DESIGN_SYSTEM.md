@@ -36,3 +36,33 @@ The design direction follows the requested AI chat workspace: calm, minimal, mon
 - Theme changes must update every screen and component.
 - Do not add model selection, model downloads, or AI provider settings until the AI phase.
 - Keep shared UI in commonMain; platform-specific code is only for native/browser entry points.
+
+
+## ChatGPT-style conversation workspace
+
+The UI follows the supplied conversational AI specification while remaining native Compose Multiplatform.
+
+### Implemented layout
+- Desktop history rail is 260dp and can be collapsed from the workspace header.
+- Mobile history remains an off-canvas panel over a dimmed backdrop, 280dp wide.
+- Main conversation and composer share a centered 768dp maximum reading width.
+- The welcome state is vertically centered and uses compact prompt suggestions.
+- The composer remains keyboard-aware and expands vertically up to its configured height.
+- Touch controls use a minimum 44dp target where applicable.
+- Dark mode remains the default; light mode uses the neutral white palette.
+
+### Visual tokens
+| Token | Dark | Light |
+|---|---|---|
+| Canvas | #212121 | #FFFFFF |
+| Sidebar | #171717 | #F9F9F9 |
+| Raised surface | #2F2F2F | #F4F4F4 |
+| Hover surface | #3A3A3A | #ECECEC |
+| Primary text | #ECECEC | #0D0D0D |
+| Secondary text | #B4B4B4 | #676767 |
+| Subtle border | rgba(255,255,255,0.1) | rgba(0,0,0,0.08) |
+
+### Deliberate phase limits
+- No provider selector, model download, AI response streaming, voice input, file upload, or share action is shown until its backing feature exists.
+- The current build is a chat UI preview. Do not present disabled or decorative controls as working features.
+- Markdown rendering, code syntax highlighting, message regeneration/ratings, pinned chats, recency grouping, and persistent cloud history are follow-up work.
