@@ -1,4 +1,4 @@
-name: Build Forge AI
+name: Build AURA
 
 on:
   push:
