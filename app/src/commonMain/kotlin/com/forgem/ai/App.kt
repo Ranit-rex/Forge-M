@@ -87,6 +87,7 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
     val threads = remember { mutableStateListOf<ChatThread>() }
     var activeThread by remember { mutableIntStateOf(0) }
     var drawerOpen by remember { mutableStateOf(false) }
+    var sidebarVisible by remember { mutableStateOf(true) }
     var searchOpen by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     var showArchived by remember { mutableStateOf(false) }
@@ -127,7 +128,7 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         val wide = maxWidth >= 760.dp
         Row(Modifier.fillMaxSize()) {
-            if (wide) {
+            if (wide && sidebarVisible) {
                 SidePanel(
                     dark = dark,
                     threads = threads,
@@ -148,36 +149,42 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 TopBar(
                     wide = wide,
-                    onMenu = { drawerOpen = true },
+                    onMenu = { if (wide) sidebarVisible = !sidebarVisible else drawerOpen = true },
                     dark = dark,
                     onToggleTheme = onToggleTheme,
                     onNewChat = ::newChat
                 )
 
                 if (messages.isEmpty()) {
-                    WelcomePanel(
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        onPrompt = { draft = it }
-                    )
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        WelcomePanel(
+                            modifier = Modifier.widthIn(max = 768.dp).fillMaxWidth().padding(horizontal = 16.dp),
+                            onPrompt = { draft = it }
+                        )
+                    }
                 } else {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = if (wide) 28.dp else 16.dp, vertical = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(24.dp)
-                    ) {
-                        itemsIndexed(messages, key = { _, message -> message.id }) { _, message ->
-                            MessageRow(message = message, dark = dark)
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.widthIn(max = 768.dp).fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = if (wide) 24.dp else 16.dp, vertical = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(24.dp)
+                        ) {
+                            itemsIndexed(messages, key = { _, message -> message.id }) { _, message ->
+                                MessageRow(message = message, dark = dark)
+                            }
                         }
                     }
                 }
 
-                Composer(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    onSend = ::sendMessage,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Composer(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        onSend = ::sendMessage,
+                        modifier = Modifier.widthIn(max = 768.dp).fillMaxWidth()
+                    )
+                }
                 Text(
                     "Chat preview · AI responses will be added in a later update.",
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp, top = 3.dp),
@@ -204,7 +211,7 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                     onSettings = { showSettings = true; drawerOpen = false },
                     showArchived = showArchived,
                     onToggleArchived = { showArchived = !showArchived },
-                    modifier = Modifier.fillMaxHeight().width(292.dp)
+                    modifier = Modifier.fillMaxHeight().width(280.dp)
                 )
                 Spacer(Modifier.fillMaxSize().clickable { drawerOpen = false })
             }
@@ -291,7 +298,7 @@ private fun SidePanel(
     onSettings: () -> Unit,
     showArchived: Boolean,
     onToggleArchived: () -> Unit,
-    modifier: Modifier = Modifier.width(272.dp)
+    modifier: Modifier = Modifier.width(260.dp)
 ) {
     Column(
         modifier.background(if (dark) darkPanel else lightPanel).padding(14.dp)
@@ -350,15 +357,13 @@ private fun TopBar(
     onNewChat: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 12.dp),
+        Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (!wide) {
-            IconButton(onClick = onMenu) { Icon(Icons.Default.Menu, "Open menu") }
-            Text("AURA", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-        } else {
-            Text("New conversation", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), fontSize = 14.sp)
+        IconButton(onClick = onMenu, modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)) {
+            Icon(Icons.Default.Menu, "Toggle sidebar")
         }
+        Text("AURA", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
         Spacer(Modifier.weight(1f))
         IconButton(onClick = onToggleTheme) {
             Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, "Toggle theme")
@@ -370,12 +375,12 @@ private fun TopBar(
 
 @Composable
 private fun WelcomePanel(modifier: Modifier, onPrompt: (String) -> Unit) {
-    Column(modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Box(Modifier.size(54.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
             Icon(Icons.Default.SmartToy, null, Modifier.size(28.dp))
         }
         Spacer(Modifier.height(22.dp))
-        Text("What can I help with?", fontSize = 27.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+        Text("What can I help with?", fontSize = 30.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(9.dp))
         Text("A quiet space for your thoughts, questions and conversations.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontSize = 14.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(28.dp))
