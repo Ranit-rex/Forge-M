@@ -1,40 +1,64 @@
-# AURA AI
+# AURA
 
-A shared AI chat client for native Android and the browser, built with Kotlin and Compose Multiplatform.
+AURA is a shared Kotlin chat interface for native Android and the browser, built with Compose Multiplatform.
 
-## Targets
+## Current scope
 
-- Android: native APK/AAB using the shared Compose UI.
-- Web: Kotlin/Wasm browser build using the same Compose screens and components.
+This build is intentionally chat UI only:
+- No bundled AI model.
+- No model download or local inference engine.
+- No cloud AI provider connection yet.
+- Users can create conversations, send chat messages into the local session, search, rename, archive, unarchive and delete chats.
+- Cloud AI and native AI will be added in later phases.
 
-## Current foundation
+## Platforms
 
-- Black and white light/dark themes with an in-app toggle.
-- Responsive chat layout: compact mobile navigation and a desktop history sidebar.
-- New chat, search, recent conversations, rename, archive/delete controls.
-- Chat message bubbles and a keyboard-aware composer.
-- Copy response action.
-- Model selector UI for local and hosted provider routes.
+- Android: native APK and Play Store AAB.
+- Web: Kotlin/Wasm browser build.
+- Both platforms render the same shared Compose UI.
 
-## Important current limitations
+## Android configuration
 
-This is the first UI foundation, not a complete AI service yet. Provider authentication, streaming generation, local llama.cpp inference, durable chat storage/sync, file uploads, share intents, and real archive storage still need implementation. The current composer records messages in the running app session and shows a setup notice instead of pretending an AI response was generated.
+- compileSdk: 37
+- targetSdk: 37
+- minSdk: 26
+- applicationId: `com.forgem.ai`
+- versionName / versionCode: `version.properties`
 
-The operating system/browser still owns the actual keyboard and IME. The app shares the composer, input styling, send behavior, and keyboard-safe positioning, but cannot force Android's system keyboard and every browser keyboard to render identically.
+## Builds
 
-## Build
+GitHub Actions builds Android APK + AAB and the web distribution together.
 
-Requires JDK 17 and Android SDK 36.
+APK and AAB are uploaded as individual raw artifacts with archive packaging disabled. No ZIP wrapper and no GitHub Releases are used for the Android outputs.
+
+The release build requires the same Play upload keystore used by CastDoo/StreamForge. Configure these four repository Actions secrets in Forge-M with the exact same values as StreamForge:
+
+- `CASTDOO_PLAY_UPLOAD_KEYSTORE_BASE64`
+- `CASTDOO_PLAY_UPLOAD_STORE_PASSWORD`
+- `CASTDOO_PLAY_UPLOAD_KEY_ALIAS`
+- `CASTDOO_PLAY_UPLOAD_KEY_PASSWORD`
+
+The workflow fails closed if any signing secret is missing. It prints the upload certificate SHA-256 fingerprint (never the keystore or passwords) for comparison on every build.
+
+## Versioning
+
+Edit `version.properties`:
+- Increase `VERSION_CODE` for every Play upload.
+- Set the user-visible `VERSION_NAME` for the release.
+
+## Build commands
+
+Requires JDK 17, Android SDK 37 and Gradle 9.8.1.
 
 ```bash
-gradle :app:assembleDebug
-gradle :app:wasmJsBrowserDistribution
+gradle :androidApp:assembleRelease
+gradle :androidApp:bundleRelease
+gradle :shared:wasmJsBrowserDistribution
 ```
-
-Android output: `app/build/outputs/apk/debug/app-debug.apk`
-
-Web output: `app/build/dist/wasmJs/productionExecutable`
 
 ## Architecture
 
-`commonMain` owns the shared UI and chat presentation. `androidMain` provides the native Android activity. `wasmJsMain` starts the same Compose UI in the browser. Platform-specific AI engines and storage should be connected behind shared interfaces rather than creating separate chat screens.
+- `app/` is the shared Compose Multiplatform module (Android library + Wasm web target).
+- `androidApp/` is the native Android application module.
+- Shared chat screens, theme and navigation live in `app/src/commonMain`.
+- Android entry point lives in `androidApp/src/main`.
