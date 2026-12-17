@@ -63,20 +63,21 @@ private data class ChatThread(
     val group: String = "Today"
 )
 
-private val darkBg = Color(0xFF212121)
-private val darkPanel = Color(0xFF171717)
-private val darkSurface = Color(0xFF2F2F2F)
-private val darkHover = Color(0xFF3A3A3A)
+private val darkBg = Color(0xFF000000)
+private val darkPanel = Color(0xFF080808)
+private val darkSurface = Color(0xFF111111)
+private val darkHover = Color(0xFF1B1B1B)
 private val darkBorder = Color(0x1FFFFFFF)
 private val lightBg = Color(0xFFFFFFFF)
-private val lightPanel = Color(0xFFF9F9F9)
-private val lightSurface = Color(0xFFF4F4F4)
-private val lightHover = Color(0xFFEAEAEA)
+private val lightPanel = Color(0xFFFFFFFF)
+private val lightSurface = Color(0xFFF5F5F5)
+private val lightHover = Color(0xFFEDEDED)
 private val lightBorder = Color(0x19000000)
 
 @Composable
 fun ForgeApp() {
     var dark by remember { mutableStateOf(true) }
+    ApplySystemBars(dark)
     val colors = if (dark) darkColorScheme(
         background = darkBg,
         surface = darkPanel,
@@ -163,7 +164,7 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         val wide = maxWidth >= 760.dp
         Row(Modifier.fillMaxSize()) {
             if (wide && sidebarVisible) {
@@ -188,7 +189,7 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                 )
             }
 
-            Column(Modifier.weight(1f).fillMaxHeight()) {
+            Column(Modifier.weight(1f).fillMaxHeight().navigationBarsPadding()) {
                 TopBar(
                     wide = wide,
                     dark = dark,
@@ -641,7 +642,7 @@ private fun Composer(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = modifier.imePadding().navigationBarsPadding().padding(horizontal = 14.dp),
+        modifier = modifier.imePadding().padding(horizontal = 14.dp),
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
