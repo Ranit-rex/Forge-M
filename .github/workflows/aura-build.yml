@@ -123,17 +123,10 @@ jobs:
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
 
       - name: Build unsigned AURA AAB
-        env:
-          STORE_PASSWORD: ${{ secrets.CASTDOO_PLAY_UPLOAD_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.CASTDOO_PLAY_UPLOAD_KEY_ALIAS }}
         run: |
           gradle --no-daemon --stacktrace :androidApp:bundleRelease \
             -PauraBuildNumber="$VERSION_CODE" \
-            -PauraVersionName="$VERSION_NAME" \
-            -PplayStoreKeystore="$AURA_KEYSTORE" \
-            -PplayStoreStorePassword="$STORE_PASSWORD" \
-            -PplayStoreKeyAlias="$KEY_ALIAS" \
-            -PplayStoreKeyPassword="$AURA_SIGNING_KEY_PASSWORD"
+            -PauraVersionName="$VERSION_NAME"
 
       - name: Verify and name AURA AAB
         shell: bash
@@ -147,20 +140,12 @@ jobs:
           unzip -t "$TARGET" >/dev/null
           unzip -l "$TARGET" | grep -F "base/manifest/AndroidManifest.xml"
           echo "Verified unsigned AURA AAB: $TARGET"
-          echo "Verified signed AURA AAB: $TARGET"
 
       - name: Build unsigned AURA APK
-        env:
-          STORE_PASSWORD: ${{ secrets.CASTDOO_PLAY_UPLOAD_STORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.CASTDOO_PLAY_UPLOAD_KEY_ALIAS }}
         run: |
           gradle --no-daemon --stacktrace :androidApp:assembleRelease \
             -PauraBuildNumber="$VERSION_CODE" \
-            -PauraVersionName="$VERSION_NAME" \
-            -PplayStoreKeystore="$AURA_KEYSTORE" \
-            -PplayStoreStorePassword="$STORE_PASSWORD" \
-            -PplayStoreKeyAlias="$KEY_ALIAS" \
-            -PplayStoreKeyPassword="$AURA_SIGNING_KEY_PASSWORD"
+            -PauraVersionName="$VERSION_NAME"
 
       - name: Verify and name AURA APK
         shell: bash
@@ -174,7 +159,6 @@ jobs:
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           "$AAPT" dump badging "$TARGET" | grep -F "package: name='com.forgem.ai'"
           echo "Verified unsigned AURA APK: $TARGET"
-          echo "Verified signed AURA APK: $TARGET"
 
       - name: Upload direct unsigned AURA APK
         uses: actions/upload-artifact@v7
