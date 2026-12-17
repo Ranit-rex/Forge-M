@@ -51,7 +51,7 @@ android {
 
     buildTypes {
         getByName("release") {
-            if (playStoreKeystore != null) signingConfig = signingConfigs.getByName("playStore")
+            signingConfig = signingConfigs.getByName("debug")
             isMinifyEnabled = false
         }
     }
