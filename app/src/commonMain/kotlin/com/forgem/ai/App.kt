@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -266,39 +267,12 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
     }
 
     if (showSettings) {
-        AlertDialog(
-            onDismissRequest = { showSettings = false },
-            title = { Text("Settings") },
-            text = {
-                val sections = listOf("General", "Notifications", "Personalization", "Speech / Voice", "Data Controls", "Connected Apps", "Security")
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        sections.take(4).forEach { section ->
-                            FilterChip(selected = settingsSection == section, onClick = { settingsSection = section }, label = { Text(section, fontSize = 10.sp) })
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        sections.drop(4).forEach { section ->
-                            FilterChip(selected = settingsSection == section, onClick = { settingsSection = section }, label = { Text(section, fontSize = 10.sp) })
-                        }
-                    }
-                    HorizontalDivider()
-                    if (settingsSection == "General") {
-                        Text("Appearance", fontWeight = FontWeight.SemiBold)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = !dark, onClick = { if (dark) onToggleTheme() }, label = { Text("Light") })
-                            FilterChip(selected = dark, onClick = { if (!dark) onToggleTheme() }, label = { Text("Dark") })
-                        }
-                        Text("System theme and language options will be available with platform preferences and localization.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontSize = 12.sp)
-                        Text("Conversation history is currently kept for this app session only.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontSize = 12.sp)
-                    } else {
-                        Text(settingsSection, fontWeight = FontWeight.SemiBold)
-                        Text("This section will be enabled when its real account, storage or platform integration is connected. AURA will not show inactive switches as if they work.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), fontSize = 13.sp, lineHeight = 19.sp)
-                    }
-                    Text("AURA · Chat preview", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 11.sp)
-                }
-            },
-            confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Done") } }
+        SettingsDialog(
+            dark = dark,
+            selectedSection = settingsSection,
+            onSectionChange = { settingsSection = it },
+            onToggleTheme = onToggleTheme,
+            onDismiss = { showSettings = false }
         )
     }
 }
@@ -348,7 +322,115 @@ private fun SidePanel(
             }
         }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            itemsIndexed(threads.filter { it.archived == showArchived && (it.title.contains(searchText, ignoreCase = true) || it.preview.contains(searchText, ignoreCase = true)) }, key = { _, it -> it.id }) { _, thread ->
+            itemsInd
+
+@Composable
+private fun SettingsDialog(
+    dark: Boolean,
+    selectedSection: String,
+    onSectionChange: (String) -> Unit,
+    onToggleTheme: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sections = listOf(
+        "General", "Notifications", "Personalization", "Speech / Voice",
+        "Data Controls", "Connected Apps", "Security"
+    )
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp)
+                .widthIn(max = 880.dp).heightIn(max = 680.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+            shadowElevation = 12.dp
+        ) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 680.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Settings", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onDismiss) { Text("Done") }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    Column(
+                        Modifier.width(176.dp).fillMaxHeight()
+                            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.35f))
+                            .padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        sections.forEach { section ->
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                                    .background(if (selectedSection == section) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                                    .clickable { onSectionChange(section) }
+                                    .padding(horizontal = 10.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    section,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selectedSection == section) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                            }
+                        }
+                    }
+                    VerticalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().padding(horizontal = 22.dp, vertical = 20.dp)
+                    ) {
+                        Text(selectedSection, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.height(8.dp))
+                        when (selectedSection) {
+                            "General" -> {
+                                Text("Appearance", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Spacer(Modifier.height(10.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(selected = !dark, onClick = { if (dark) onToggleTheme() }, label = { Text("Light") })
+                                    FilterChip(selected = dark, onClick = { if (!dark) onToggleTheme() }, label = { Text("Dark") })
+                                }
+                                Spacer(Modifier.height(18.dp))
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                                Spacer(Modifier.height(16.dp))
+                                Text("Language", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text("AURA currently follows the device and app language defaults.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f), fontSize = 13.sp)
+                                Spacer(Modifier.height(18.dp))
+                                Text("Chat history", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text("Chats are currently stored for this app session. Persistent history and bulk archive or delete controls will arrive with account storage.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f), fontSize = 13.sp, lineHeight = 19.sp)
+                            }
+                            else -> {
+                                Text(
+                                    when (selectedSection) {
+                                        "Notifications" -> "Notification preferences will appear when push and email delivery are connected."
+                                        "Personalization" -> "Custom instructions and memory need persistent account storage before they can be saved or applied."
+                                        "Speech / Voice" -> "Voice selection and speech controls will appear when speech services are available."
+                                        "Data Controls" -> "Export and account deletion require authenticated data-management endpoints."
+                                        "Connected Apps" -> "Connected services will appear after secure provider integrations are implemented."
+                                        else -> "Security controls will appear when account authentication and session management are connected."
+                                    },
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
+                                    fontSize = 13.sp,
+                                    lineHeight = 20.sp
+                                )
+                                Spacer(Modifier.height(14.dp))
+                                Text("Not available in this preview", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Text("AURA · Preview", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f), fontSize = 11.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+exed(threads.filter { it.archived == showArchived && (it.title.contains(searchText, ignoreCase = true) || it.preview.contains(searchText, ignoreCase = true)) }, key = { _, it -> it.id }) { _, thread ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                         .background(if (thread.id == activeThread) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
