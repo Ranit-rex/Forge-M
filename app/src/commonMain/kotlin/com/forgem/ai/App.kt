@@ -322,7 +322,45 @@ private fun SidePanel(
             }
         }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            itemsInd
+            itemsIndexed(threads.filter { it.archived == showArchived && (it.title.contains(searchText, ignoreCase = true) || it.preview.contains(searchText, ignoreCase = true)) }, key = { _, it -> it.id }) { _, thread ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .background(if (thread.id == activeThread) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                        .clickable { onSelectThread(thread.id) }
+                        .padding(start = 10.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(thread.title, modifier = Modifier.weight(1f), maxLines = 1, fontSize = 13.sp)
+                    IconButton(onClick = { onThreadMenu(thread.id) }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreHoriz, "Chat options", Modifier.size(18.dp)) }
+                }
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+        var profileMenuOpen by remember { mutableStateOf(false) }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { profileMenuOpen = true }
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Person, contentDescription = "AURA profile", tint = MaterialTheme.colorScheme.background, modifier = Modifier.size(19.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("AURA", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Chat preview", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+            }
+            Icon(Icons.Default.MoreHoriz, contentDescription = "Profile menu")
+            DropdownMenu(expanded = profileMenuOpen, onDismissRequest = { profileMenuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Settings") },
+                    leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    onClick = { profileMenuOpen = false; onSettings() }
+                )
+            }
+        }
+    }
+}
 
 @Composable
 private fun SettingsDialog(
@@ -430,46 +468,6 @@ private fun SettingsDialog(
         }
     }
 }
-exed(threads.filter { it.archived == showArchived && (it.title.contains(searchText, ignoreCase = true) || it.preview.contains(searchText, ignoreCase = true)) }, key = { _, it -> it.id }) { _, thread ->
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                        .background(if (thread.id == activeThread) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-                        .clickable { onSelectThread(thread.id) }
-                        .padding(start = 10.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(thread.title, modifier = Modifier.weight(1f), maxLines = 1, fontSize = 13.sp)
-                    IconButton(onClick = { onThreadMenu(thread.id) }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreHoriz, "Chat options", Modifier.size(18.dp)) }
-                }
-            }
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-        var profileMenuOpen by remember { mutableStateOf(false) }
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { profileMenuOpen = true }
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Person, contentDescription = "AURA profile", tint = MaterialTheme.colorScheme.background, modifier = Modifier.size(19.dp))
-            }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text("AURA", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text("Chat preview", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
-            }
-            Icon(Icons.Default.MoreHoriz, contentDescription = "Profile menu")
-            DropdownMenu(expanded = profileMenuOpen, onDismissRequest = { profileMenuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text("Settings") },
-                    leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                    onClick = { profileMenuOpen = false; onSettings() }
-                )
-            }
-        }
-    }
-}
-
 @Composable
 private fun TopBar(
     wide: Boolean,
