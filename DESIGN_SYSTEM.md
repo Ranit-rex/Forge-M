@@ -124,3 +124,12 @@ Phase A (current): chat UI preview, draft composition, session-only local conver
 Phase B: persistent history, accurate timestamps and history groups, profile/settings persistence.
 Phase C: cloud AI, streaming, Markdown/code rendering, model routing and response actions.
 Phase D: attachments, voice, temporary chats, public share links, tools, connected apps and account/data controls.
+
+### Profile menu and settings presentation
+- The bottom-left profile strip opens a compact account menu anchored to the profile row.
+- The preview exposes only the Settings destination because AURA does not yet have subscription, help-center, or logout/account identity integrations. Do not display a fabricated Free/Plus plan or account email.
+- Settings opens a centered, rounded, two-pane dialog on wide screens: a fixed category rail on the left and the selected settings content on the right. On narrow screens, preserve readable content and allow the category navigation to adapt without horizontal clipping.
+- Categories are General, Notifications, Personalization, Speech / Voice, Data Controls, Connected Apps, and Security.
+- General exposes the working Light/Dark theme control and truthful preview/history limitations. Other categories explain their integration prerequisites and contain no fake switches, buttons, or selectable provider rows.
+- Dismissal works from Done, the close affordance, and the platform back action. Keep the active category visible and preserve it while the dialog remains open.
+
