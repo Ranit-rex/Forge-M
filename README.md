@@ -1,4 +1,4 @@
-# Forge AI
+# AURA AI
 
 A shared AI chat client for native Android and the browser, built with Kotlin and Compose Multiplatform.
 
