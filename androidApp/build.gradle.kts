@@ -13,10 +13,6 @@ val auraBuildNumber = providers.gradleProperty("auraBuildNumber")
 val auraVersionName = providers.gradleProperty("auraVersionName")
     .orElse(auraVersionProperties.getProperty("VERSION_NAME", "1.0.0")).get()
 
-val playStoreKeystore = providers.gradleProperty("playStoreKeystore").orNull
-val playStoreStorePassword = providers.gradleProperty("playStoreStorePassword").orNull
-val playStoreKeyAlias = providers.gradleProperty("playStoreKeyAlias").orNull
-val playStoreKeyPassword = providers.gradleProperty("playStoreKeyPassword").orNull
 
 android {
     namespace = "com.forgem.ai"
@@ -34,20 +30,6 @@ android {
         versionName = auraVersionName
     }
 
-    if (playStoreKeystore != null) {
-        require(playStoreStorePassword != null && playStoreKeyAlias != null && playStoreKeyPassword != null) {
-            "All Play upload signing properties must be supplied together"
-        }
-        signingConfigs {
-            create("playStore") {
-                storeFile = file(playStoreKeystore)
-                storeType = "JKS"
-                storePassword = playStoreStorePassword
-                keyAlias = playStoreKeyAlias
-                keyPassword = playStoreKeyPassword
-            }
-        }
-    }
 
     buildTypes {
         getByName("release") {
