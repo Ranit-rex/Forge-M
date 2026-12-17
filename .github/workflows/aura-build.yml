@@ -82,7 +82,7 @@ jobs:
           retention-days: 7
 
   android-release:
-    name: Unsigned APK and AAB build
+    name: Temporary debug-signed APK and AAB build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -122,7 +122,7 @@ jobs:
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
 
-      - name: Build unsigned AURA AAB
+      - name: Build temporary debug-signed AURA AAB
         run: |
           gradle --no-daemon --stacktrace :androidApp:bundleRelease \
             -PauraBuildNumber="$VERSION_CODE" \
@@ -135,13 +135,13 @@ jobs:
           OUT="androidApp/build/outputs/bundle/release"
           AAB="$(find "$OUT" -maxdepth 1 -type f -name '*.aab' | head -n 1)"
           test -n "$AAB"
-          TARGET="$OUT/AURA-stable-v$VERSION_NAME-$VERSION_CODE.aab"
+          TARGET="$OUT/AURA-testing-v$VERSION_NAME-$VERSION_CODE.aab"
           cp "$AAB" "$TARGET"
           unzip -t "$TARGET" >/dev/null
           unzip -l "$TARGET" | grep -F "base/manifest/AndroidManifest.xml"
-          echo "Verified unsigned AURA AAB: $TARGET"
+          echo "Verified temporary debug-signed AURA AAB: $TARGET"
 
-      - name: Build unsigned AURA APK
+      - name: Build temporary debug-signed AURA APK
         run: |
           gradle --no-daemon --stacktrace :androidApp:assembleRelease \
             -PauraBuildNumber="$VERSION_CODE" \
@@ -154,26 +154,26 @@ jobs:
           OUT="androidApp/build/outputs/apk/release"
           APK="$(find "$OUT" -maxdepth 1 -type f -name '*.apk' | head -n 1)"
           test -n "$APK"
-          TARGET="$OUT/AURA-stable-v$VERSION_NAME-$VERSION_CODE.apk"
+          TARGET="$OUT/AURA-testing-v$VERSION_NAME-$VERSION_CODE.apk"
           cp "$APK" "$TARGET"
           AAPT="$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -n 1)"
           "$AAPT" dump badging "$TARGET" | grep -F "package: name='com.forgem.ai'"
-          echo "Verified unsigned AURA APK: $TARGET"
+          echo "Verified temporary debug-signed AURA APK: $TARGET"
 
-      - name: Upload direct unsigned AURA APK
+      - name: Upload direct temporary debug-signed AURA APK
         uses: actions/upload-artifact@v7
         with:
-          name: AURA-stable-v${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}.apk
-          path: androidApp/build/outputs/apk/release/AURA-stable-v${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}.apk
+          name: AURA-testing-v${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}.apk
+          path: androidApp/build/outputs/apk/release/AURA-testing-v${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}.apk
           if-no-files-found: error
           archive: false
           retention-days: 14
 
-      - name: Upload direct unsigned AURA AAB
+      - name: Upload direct temporary debug-signed AURA AAB
         uses: actions/upload-artifact@v7
         with:
-          name: AURA-stable-v${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}.aab
-          path: androidApp/build/outputs/bundle/release/AURA-stable-v${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}.aab
+          name: AURA-testing-v${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}.aab
+          path: androidApp/build/outputs/bundle/release/AURA-testing-v${{ env.VERSION_NAME }}-${{ env.VERSION_CODE }}.aab
           if-no-files-found: error
           archive: false
           retention-days: 14
