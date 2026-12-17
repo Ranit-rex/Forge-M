@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -27,7 +28,14 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material3.*
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -46,16 +54,25 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 private data class ChatMessage(val id: Int, val text: String, val fromUser: Boolean)
-private data class ChatThread(val id: Int, val title: String, val preview: String, val messages: List<ChatMessage> = emptyList(), val archived: Boolean = false)
+private data class ChatThread(
+    val id: Int,
+    val title: String,
+    val preview: String,
+    val messages: List<ChatMessage> = emptyList(),
+    val archived: Boolean = false,
+    val group: String = "Today"
+)
 
-private val darkBg = Color(0xFF000000)
-private val darkPanel = Color(0xFF181818)
-private val darkSurface = Color(0xFF1F1F1F)
-private val darkBorder = Color(0xFF313131)
+private val darkBg = Color(0xFF212121)
+private val darkPanel = Color(0xFF171717)
+private val darkSurface = Color(0xFF2F2F2F)
+private val darkHover = Color(0xFF3A3A3A)
+private val darkBorder = Color(0x1FFFFFFF)
 private val lightBg = Color(0xFFFFFFFF)
-private val lightPanel = Color(0xFFF7F7F7)
-private val lightSurface = Color(0xFFF1F1F1)
-private val lightBorder = Color(0xFFE5E5E5)
+private val lightPanel = Color(0xFFF9F9F9)
+private val lightSurface = Color(0xFFF4F4F4)
+private val lightHover = Color(0xFFEAEAEA)
+private val lightBorder = Color(0x19000000)
 
 @Composable
 fun ForgeApp() {
@@ -65,19 +82,21 @@ fun ForgeApp() {
         surface = darkPanel,
         surfaceVariant = darkSurface,
         primary = Color.White,
-        onPrimary = Color.Black,
-        onBackground = Color(0xFFF5F5F5),
-        onSurface = Color(0xFFF5F5F5),
-        outline = darkBorder
+        onPrimary = Color(0xFF0D0D0D),
+        onBackground = Color(0xFFECECEC),
+        onSurface = Color(0xFFECECEC),
+        outline = Color(0xFF454545),
+        secondary = Color(0xFFB4B4B4)
     ) else lightColorScheme(
         background = lightBg,
         surface = lightPanel,
         surfaceVariant = lightSurface,
-        primary = Color(0xFF111111),
+        primary = Color(0xFF0D0D0D),
         onPrimary = Color.White,
-        onBackground = Color(0xFF111111),
-        onSurface = Color(0xFF111111),
-        outline = lightBorder
+        onBackground = Color(0xFF0D0D0D),
+        onSurface = Color(0xFF0D0D0D),
+        outline = Color(0xFFE0E0E0),
+        secondary = Color(0xFF676767)
     )
 
     MaterialTheme(colorScheme = colors) {
@@ -88,6 +107,7 @@ fun ForgeApp() {
 @Composable
 private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
     val threads = remember { mutableStateListOf<ChatThread>() }
+    val messages = remember { mutableStateListOf<ChatMessage>() }
     var activeThread by remember { mutableIntStateOf(0) }
     var drawerOpen by remember { mutableStateOf(false) }
     var sidebarVisible by remember { mutableStateOf(true) }
@@ -99,10 +119,14 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
     var renameTarget by remember { mutableIntStateOf(-1) }
     var renameText by remember { mutableStateOf("") }
     var showSettings by remember { mutableStateOf(false) }
-    val messages = remember { mutableStateListOf<ChatMessage>() }
+    var temporaryChat by remember { mutableStateOf(false) }
+    var selectedModel by remember { mutableStateOf("Assistant Auto") }
+    var searchMode by remember { mutableStateOf(false) }
+    var reasonMode by remember { mutableStateOf(false) }
     var draft by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    val clipboard = LocalClipboardManager.current
 
     fun newChat() {
         activeThread = 0
@@ -114,18 +138,28 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
     fun sendMessage() {
         val value = draft.trim()
         if (value.isNotEmpty()) {
-            val userMessage = ChatMessage((messages.maxOfOrNull { it.id } ?: 0) + 1, value, true)
-            messages.add(userMessage)
+            val nextId = (messages.maxOfOrNull { it.id } ?: 0) + 1
+            messages.add(ChatMessage(nextId, value, true))
             draft = ""
-            if (activeThread == 0) {
-                val id = (threads.maxOfOrNull { it.id } ?: 0) + 1
-                threads.add(0, ChatThread(id, value.take(34), value, messages.toList()))
-                activeThread = id
-            } else {
-                val index = threads.indexOfFirst { it.id == activeThread }
-                if (index >= 0) threads[index] = threads[index].copy(preview = value, messages = messages.toList())
+            if (!temporaryChat) {
+                if (activeThread == 0) {
+                    val id = (threads.maxOfOrNull { it.id } ?: 0) + 1
+                    threads.add(0, ChatThread(id, value.take(34), value, messages.toList()))
+                    activeThread = id
+                } else {
+                    val index = threads.indexOfFirst { it.id == activeThread }
+                    if (index >= 0) {
+                        threads[index] = threads[index].copy(
+                            preview = value,
+                            messages = messages.toList(),
+                            group = "Today"
+                        )
+                    }
+                }
             }
-            scope.launch { listState.animateScrollToItem(messages.lastIndex) }
+            scope.launch {
+                if (messages.isNotEmpty()) listState.animateScrollToItem(messages.lastIndex)
+            }
         }
     }
 
@@ -142,7 +176,11 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                     onSearchOpen = { searchOpen = !searchOpen; searchText = "" },
                     onSearchChange = { searchText = it },
                     onNewChat = ::newChat,
-                    onSelectThread = { id -> activeThread = id; messages.clear(); threads.firstOrNull { it.id == id }?.messages?.let { messages.addAll(it) } },
+                    onSelectThread = { id ->
+                        activeThread = id
+                        messages.clear()
+                        threads.firstOrNull { it.id == id }?.messages?.let { messages.addAll(it) }
+                    },
                     onThreadMenu = { threadMenu = it },
                     onSettings = { settingsSection = "General"; showSettings = true },
                     showArchived = showArchived,
@@ -153,16 +191,24 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 TopBar(
                     wide = wide,
-                    onMenu = { if (wide) sidebarVisible = !sidebarVisible else drawerOpen = true },
                     dark = dark,
-                    onToggleTheme = onToggleTheme,
-                    onNewChat = ::newChat
+                    temporaryChat = temporaryChat,
+                    selectedModel = selectedModel,
+                    onMenu = { if (wide) sidebarVisible = !sidebarVisible else drawerOpen = true },
+                    onModelChange = { selectedModel = it },
+                    onToggleTemporary = { temporaryChat = !temporaryChat },
+                    onCopyChat = {
+                        val transcript = messages.joinToString("\n\n") {
+                            (if (it.fromUser) "You: " else "AURA: ") + it.text
+                        }
+                        if (transcript.isNotBlank()) clipboard.setText(AnnotatedString(transcript))
+                    }
                 )
 
                 if (messages.isEmpty()) {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         WelcomePanel(
-                            modifier = Modifier.widthIn(max = 768.dp).fillMaxWidth().padding(horizontal = 16.dp),
+                            modifier = Modifier.widthIn(max = 540.dp).fillMaxWidth().padding(horizontal = 16.dp),
                             onPrompt = { draft = it }
                         )
                     }
@@ -172,10 +218,10 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                             state = listState,
                             modifier = Modifier.widthIn(max = 768.dp).fillMaxWidth(),
                             contentPadding = PaddingValues(horizontal = if (wide) 24.dp else 16.dp, vertical = 24.dp),
-                            verticalArrangement = Arrangement.spacedBy(24.dp)
+                            verticalArrangement = Arrangement.spacedBy(22.dp)
                         ) {
                             itemsIndexed(messages, key = { _, message -> message.id }) { _, message ->
-                                MessageRow(message = message, dark = dark)
+                                MessageRow(message = message)
                             }
                         }
                     }
@@ -186,13 +232,17 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                         value = draft,
                         onValueChange = { draft = it },
                         onSend = ::sendMessage,
+                        searchMode = searchMode,
+                        reasonMode = reasonMode,
+                        onToggleSearch = { searchMode = !searchMode },
+                        onToggleReason = { reasonMode = !reasonMode },
                         modifier = Modifier.widthIn(max = 768.dp).fillMaxWidth()
                     )
                 }
                 Text(
-                    "Chat preview · AI responses will be added in a later update.",
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp, top = 3.dp),
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                    if (temporaryChat) "Temporary chat · This conversation will not appear in history" else "AURA can make mistakes. Check important information.",
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.48f),
                     fontSize = 11.sp,
                     textAlign = TextAlign.Center
                 )
@@ -200,7 +250,7 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
         }
 
         if (!wide && drawerOpen) {
-            Row(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))) {
+            Row(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f))) {
                 SidePanel(
                     dark = dark,
                     threads = threads,
@@ -210,14 +260,19 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                     onSearchOpen = { searchOpen = !searchOpen; searchText = "" },
                     onSearchChange = { searchText = it },
                     onNewChat = ::newChat,
-                    onSelectThread = { id -> activeThread = id; messages.clear(); threads.firstOrNull { it.id == id }?.messages?.let { messages.addAll(it) }; drawerOpen = false },
+                    onSelectThread = { id ->
+                        activeThread = id
+                        messages.clear()
+                        threads.firstOrNull { it.id == id }?.messages?.let { messages.addAll(it) }
+                        drawerOpen = false
+                    },
                     onThreadMenu = { threadMenu = it },
                     onSettings = { settingsSection = "General"; showSettings = true; drawerOpen = false },
                     showArchived = showArchived,
                     onToggleArchived = { showArchived = !showArchived },
                     modifier = Modifier.fillMaxHeight().width(280.dp)
                 )
-                Spacer(Modifier.fillMaxSize().clickable { drawerOpen = false })
+                Spacer(Modifier.weight(1f).fillMaxHeight().clickable { drawerOpen = false })
             }
         }
     }
@@ -229,9 +284,15 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                 onDismissRequest = { threadMenu = -1 },
                 title = { Text(thread.title) },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Row(Modifier.fillMaxWidth().clickable { renameTarget = thread.id; renameText = thread.title; threadMenu = -1 }, verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(12.dp)); Text("Rename chat")
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(Modifier.fillMaxWidth().clickable {
+                            renameTarget = thread.id
+                            renameText = thread.title
+                            threadMenu = -1
+                        }, verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Edit, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Text("Rename")
                         }
                         Row(Modifier.fillMaxWidth().clickable {
                             val index = threads.indexOfFirst { it.id == thread.id }
@@ -239,10 +300,18 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                             if (activeThread == thread.id) newChat()
                             threadMenu = -1
                         }, verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Archive, null, Modifier.size(18.dp)); Spacer(Modifier.width(12.dp)); Text(if (thread.archived) "Unarchive chat" else "Archive chat")
+                            Icon(Icons.Default.Archive, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Text(if (thread.archived) "Unarchive" else "Archive")
                         }
-                        Row(Modifier.fillMaxWidth().clickable { threads.removeAll { it.id == thread.id }; if (activeThread == thread.id) newChat(); threadMenu = -1 }, verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Delete, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error); Spacer(Modifier.width(12.dp)); Text("Delete chat", color = MaterialTheme.colorScheme.error)
+                        Row(Modifier.fillMaxWidth().clickable {
+                            threads.removeAll { it.id == thread.id }
+                            if (activeThread == thread.id) newChat()
+                            threadMenu = -1
+                        }, verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Delete, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
+                            Spacer(Modifier.width(12.dp))
+                            Text("Delete", color = MaterialTheme.colorScheme.error)
                         }
                     }
                 },
@@ -255,11 +324,20 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
         AlertDialog(
             onDismissRequest = { renameTarget = -1 },
             title = { Text("Rename chat") },
-            text = { OutlinedTextField(value = renameText, onValueChange = { renameText = it }, singleLine = true) },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    singleLine = true,
+                    placeholder = { Text("Chat name") }
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     val index = threads.indexOfFirst { it.id == renameTarget }
-                    if (index >= 0 && renameText.isNotBlank()) threads[index] = threads[index].copy(title = renameText.trim())
+                    if (index >= 0 && renameText.isNotBlank()) {
+                        threads[index] = threads[index].copy(title = renameText.trim())
+                    }
                     renameTarget = -1
                 }) { Text("Save") }
             },
@@ -295,70 +373,337 @@ private fun SidePanel(
     onToggleArchived: () -> Unit,
     modifier: Modifier = Modifier.width(260.dp)
 ) {
-    Column(
-        modifier.background(if (dark) darkPanel else lightPanel).padding(14.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
-            Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.onSurface), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.SmartToy, null, tint = MaterialTheme.colorScheme.background, modifier = Modifier.size(19.dp))
-            }
-            Spacer(Modifier.width(10.dp))
+    var profileMenuOpen by remember { mutableStateOf(false) }
+    val filtered = threads.filter {
+        it.archived == showArchived &&
+            (it.title.contains(searchText, ignoreCase = true) || it.preview.contains(searchText, ignoreCase = true))
+    }
+    Column(modifier.background(if (dark) darkPanel else lightPanel).padding(12.dp)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)
+        ) {
             Text("AURA", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = onSearchOpen) { Icon(Icons.Default.Search, "Search chats") }
+            IconButton(onClick = onSearchOpen, modifier = Modifier.size(38.dp)) {
+                Icon(Icons.Default.Search, "Search chats")
+            }
+            IconButton(onClick = onNewChat, modifier = Modifier.size(38.dp)) {
+                Icon(Icons.Default.Add, "New chat")
+            }
         }
-        Spacer(Modifier.height(12.dp))
-        FilledTonalButton(onClick = onNewChat, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
-            Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("New chat")
+        OutlinedButton(
+            onClick = onNewChat,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+        ) {
+            Icon(Icons.Default.Edit, null, Modifier.size(17.dp))
+            Spacer(Modifier.width(9.dp))
+            Text("New chat", modifier = Modifier.weight(1f), textAlign = TextAlign.Start, fontSize = 13.sp)
         }
         if (searchOpen) {
             Spacer(Modifier.height(10.dp))
-            OutlinedTextField(value = searchText, onValueChange = onSearchChange, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search chats") })
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = onSearchChange,
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text("Search chats", fontSize = 13.sp) },
+                leadingIcon = { Icon(Icons.Default.Search, null, Modifier.size(17.dp)) }
+            )
         }
-        Row(Modifier.fillMaxWidth().padding(start = 8.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(if (showArchived) "ARCHIVED" else "RECENTS", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        Row(
+            Modifier.fillMaxWidth().padding(start = 8.dp, top = 20.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                if (showArchived) "ARCHIVED" else "YOUR CHATS",
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.8.sp
+            )
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = onToggleArchived, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)) {
+            TextButton(onClick = onToggleArchived, contentPadding = PaddingValues(horizontal = 5.dp, vertical = 2.dp)) {
                 Text(if (showArchived) "Recent" else "Archived", fontSize = 11.sp)
             }
         }
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            itemsIndexed(threads.filter { it.archived == showArchived && (it.title.contains(searchText, ignoreCase = true) || it.preview.contains(searchText, ignoreCase = true)) }, key = { _, it -> it.id }) { _, thread ->
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
-                        .background(if (thread.id == activeThread) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
-                        .clickable { onSelectThread(thread.id) }
-                        .padding(start = 10.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(thread.title, modifier = Modifier.weight(1f), maxLines = 1, fontSize = 13.sp)
-                    IconButton(onClick = { onThreadMenu(thread.id) }, modifier = Modifier.size(30.dp)) { Icon(Icons.Default.MoreHoriz, "Chat options", Modifier.size(18.dp)) }
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val groups = filtered.groupBy { it.group }
+            groups.forEach { (group, groupThreads) ->
+                item(key = "group_$group") {
+                    Text(
+                        group.uppercase(),
+                        modifier = Modifier.padding(start = 9.dp, top = 10.dp, bottom = 5.dp),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.8.sp
+                    )
+                }
+                items(groupThreads, key = { it.id }) { thread ->
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                            .background(if (thread.id == activeThread) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                            .clickable { onSelectThread(thread.id) }
+                            .padding(start = 10.dp, end = 3.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(thread.title, modifier = Modifier.weight(1f).padding(vertical = 7.dp), maxLines = 1, fontSize = 13.sp)
+                        IconButton(onClick = { onThreadMenu(thread.id) }, modifier = Modifier.size(34.dp)) {
+                            Icon(Icons.Default.MoreHoriz, "Chat options", Modifier.size(18.dp))
+                        }
+                    }
+                }
+            }
+            if (filtered.isEmpty()) {
+                item {
+                    Text(
+                        if (searchText.isNotBlank()) "No matching chats" else "Your conversations will appear here",
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                        fontSize = 12.sp
+                    )
                 }
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-        var profileMenuOpen by remember { mutableStateOf(false) }
-        Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { profileMenuOpen = true }
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface), contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.Person, contentDescription = "AURA profile", tint = MaterialTheme.colorScheme.background, modifier = Modifier.size(19.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+        Box {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { profileMenuOpen = true }
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(Modifier.size(32.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Person, "Profile", Modifier.size(18.dp))
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("AURA", fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                    Text("Preview", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+                }
+                Icon(Icons.Default.MoreHoriz, "Profile menu")
             }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text("AURA", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                Text("Chat preview", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
-            }
-            Icon(Icons.Default.MoreHoriz, contentDescription = "Profile menu")
             DropdownMenu(expanded = profileMenuOpen, onDismissRequest = { profileMenuOpen = false }) {
                 DropdownMenuItem(
                     text = { Text("Settings") },
-                    leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    leadingIcon = { Icon(Icons.Default.Settings, null) },
                     onClick = { profileMenuOpen = false; onSettings() }
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun TopBar(
+    wide: Boolean,
+    dark: Boolean,
+    temporaryChat: Boolean,
+    selectedModel: String,
+    onMenu: () -> Unit,
+    onModelChange: (String) -> Unit,
+    onToggleTemporary: () -> Unit,
+    onCopyChat: () -> Unit
+) {
+    var modelMenuOpen by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = onMenu, modifier = Modifier.size(40.dp)) {
+            Icon(Icons.Default.Menu, "Toggle sidebar")
+        }
+        Box {
+            TextButton(onClick = { modelMenuOpen = true }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
+                Text(selectedModel, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Icon(Icons.Default.KeyboardArrowDown, null, Modifier.size(18.dp))
+            }
+            DropdownMenu(expanded = modelMenuOpen, onDismissRequest = { modelMenuOpen = false }) {
+                listOf("Assistant Auto", "Assistant Fast", "Assistant Thinking").forEach { model ->
+                    DropdownMenuItem(
+                        text = { Text(model) },
+                        onClick = { onModelChange(model); modelMenuOpen = false }
+                    )
+                }
+            }
+        }
+        if (temporaryChat) {
+            Spacer(Modifier.width(5.dp))
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                Text("Temporary", modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp), fontSize = 11.sp)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        IconButton(onClick = onToggleTemporary, modifier = Modifier.size(40.dp)) {
+            Icon(
+                if (temporaryChat) Icons.Default.ChatBubbleOutline else Icons.Default.ChatBubbleOutline,
+                if (temporaryChat) "Turn off temporary chat" else "Start temporary chat"
+            )
+        }
+        IconButton(onClick = onCopyChat, modifier = Modifier.size(40.dp)) {
+            Icon(Icons.Default.ContentCopy, "Copy conversation")
+        }
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+}
+
+@Composable
+private fun WelcomePanel(modifier: Modifier, onPrompt: (String) -> Unit) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Text("What can I help with?", fontSize = 26.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Spacer(Modifier.height(18.dp))
+        val prompts = listOf(
+            "Help me plan a new app",
+            "Explain a difficult topic simply",
+            "Write and review some code",
+            "Summarise a long document"
+        )
+        prompts.forEach { prompt ->
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { onPrompt(prompt) },
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            ) {
+                Text(prompt, modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun MessageRow(message: ChatMessage) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (message.fromUser) Alignment.End else Alignment.Start) {
+        if (message.fromUser) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.widthIn(max = 620.dp)
+            ) {
+                Text(message.text, Modifier.padding(horizontal = 16.dp, vertical = 11.dp), fontSize = 15.sp, lineHeight = 23.sp)
+            }
+        } else {
+            val clipboard = LocalClipboardManager.current
+            Column(Modifier.fillMaxWidth().widthIn(max = 720.dp)) {
+                Text(message.text.substringBefore("```"), fontSize = 15.sp, lineHeight = 24.sp)
+                val codeParts = Regex("```([\\w+-]*)\\n([\\s\\S]*?)```").findAll(message.text)
+                codeParts.forEach { match ->
+                    val language = match.groupValues[1].ifBlank { "code" }
+                    val code = match.groupValues[2].trimEnd()
+                    Spacer(Modifier.height(10.dp))
+                    Surface(
+                        color = if (MaterialTheme.colorScheme.background == darkBg) Color(0xFF0D0D0D) else Color(0xFF111827),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                    ) {
+                        Column {
+                            Row(
+                                Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.06f)).padding(horizontal = 12.dp, vertical = 7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(language, modifier = Modifier.weight(1f), color = Color(0xFFD1D5DB), fontSize = 11.sp)
+                                TextButton(onClick = { clipboard.setText(AnnotatedString(code)) }, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)) {
+                                    Icon(Icons.Default.ContentCopy, null, Modifier.size(14.dp), tint = Color(0xFFD1D5DB))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Copy", color = Color(0xFFD1D5DB), fontSize = 11.sp)
+                                }
+                            }
+                            Text(code, modifier = Modifier.fillMaxWidth().padding(14.dp), color = Color(0xFFF3F4F6), fontSize = 12.sp, lineHeight = 18.sp)
+                        }
+                    }
+                }
+                val trailing = message.text.substringAfterLast("```", "")
+                if (codeParts.any() && trailing.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(trailing, fontSize = 15.sp, lineHeight = 24.sp)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(onClick = { clipboard.setText(AnnotatedString(message.text)) }, modifier = Modifier.size(34.dp)) {
+                        Icon(Icons.Default.ContentCopy, "Copy message", Modifier.size(16.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Composer(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onSend: () -> Unit,
+    searchMode: Boolean,
+    reasonMode: Boolean,
+    onToggleSearch: () -> Unit,
+    onToggleReason: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.imePadding().navigationBarsPadding().padding(horizontal = 14.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f))
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 30.dp, max = 180.dp).padding(horizontal = 4.dp, vertical = 4.dp),
+                textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, lineHeight = 22.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.onSurface),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { onSend() }),
+                decorationBox = { inner ->
+                    Box {
+                        if (value.isEmpty()) Text("Ask anything", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.48f), fontSize = 15.sp)
+                        inner()
+                    }
+                }
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = {}, enabled = false, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Default.AttachFile, "Attachments unavailable in this preview", Modifier.size(19.dp))
+                }
+                ToolChip("Search", searchMode, onToggleSearch, Icons.Default.Public)
+                Spacer(Modifier.width(6.dp))
+                ToolChip("Reason", reasonMode, onToggleReason, Icons.Default.Psychology)
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = {}, enabled = false, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Default.Mic, "Voice unavailable in this preview", Modifier.size(19.dp))
+                }
+                FilledIconButton(
+                    onClick = onSend,
+                    enabled = value.isNotBlank(),
+                    modifier = Modifier.size(36.dp),
+                    shape = CircleShape
+                ) {
+                    Icon(Icons.Default.Send, "Send message", Modifier.size(17.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: androidx.compose.ui.graphics.vector.ImageVector
+) {
+    Surface(
+        modifier = Modifier.clip(CircleShape).clickable { onClick() },
+        shape = CircleShape,
+        color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+    ) {
+        Row(Modifier.padding(horizontal = 9.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
+            Spacer(Modifier.width(5.dp))
+            Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
         }
     }
 }
@@ -371,64 +716,57 @@ private fun SettingsDialog(
     onToggleTheme: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val sections = listOf(
-        "General", "Notifications", "Personalization", "Speech / Voice",
-        "Data Controls", "Connected Apps", "Security"
-    )
+    val sections = listOf("General", "Personalization", "Data Controls")
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp)
-                .widthIn(max = 880.dp).heightIn(max = 680.dp),
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                .widthIn(max = 680.dp).heightIn(max = 520.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.background,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
             shadowElevation = 12.dp
         ) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 680.dp)) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 18.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Settings", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Settings", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) { Text("Done") }
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.Close, "Close settings")
+                    }
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
                 Row(Modifier.weight(1f).fillMaxWidth()) {
                     Column(
-                        Modifier.width(176.dp).fillMaxHeight()
-                            .background(MaterialTheme.colorScheme.background.copy(alpha = 0.35f))
-                            .padding(10.dp),
+                        Modifier.width(150.dp).fillMaxHeight()
+                            .background(MaterialTheme.colorScheme.surface)
+                            .padding(8.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         sections.forEach { section ->
                             Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                                     .background(if (selectedSection == section) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
                                     .clickable { onSectionChange(section) }
-                                    .padding(horizontal = 10.dp, vertical = 11.dp),
+                                    .padding(horizontal = 10.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    section,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selectedSection == section) FontWeight.SemiBold else FontWeight.Normal
-                                )
+                                Text(section, fontSize = 12.sp, fontWeight = if (selectedSection == section) FontWeight.SemiBold else FontWeight.Normal)
                             }
                         }
                     }
                     VerticalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-                    Column(
-                        Modifier.weight(1f).fillMaxHeight().padding(horizontal = 22.dp, vertical = 20.dp)
-                    ) {
+                    Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 18.dp, vertical = 18.dp)) {
                         Text(selectedSection, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(16.dp))
                         when (selectedSection) {
                             "General" -> {
-                                Text("Appearance", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                Text("Appearance", fontWeight = FontWeight.Medium, fontSize = 14.sp)
                                 Spacer(Modifier.height(10.dp))
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilterChip(selected = !dark, onClick = { if (dark) onToggleTheme() }, label = { Text("Light") })
@@ -437,147 +775,19 @@ private fun SettingsDialog(
                                 Spacer(Modifier.height(18.dp))
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                                 Spacer(Modifier.height(16.dp))
-                                Text("Language", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                Text("AURA currently follows the device and app language defaults.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f), fontSize = 13.sp)
-                                Spacer(Modifier.height(18.dp))
-                                Text("Chat history", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                Text("Chats are currently stored for this app session. Persistent history and bulk archive or delete controls will arrive with account storage.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f), fontSize = 13.sp, lineHeight = 19.sp)
+                                Text("Language", fontWeight = FontWeight.Medium, fontSize = 14.sp)
+                                Text("AURA follows the app and device language defaults.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f), fontSize = 13.sp)
+                            }
+                            "Personalization" -> {
+                                Text("Personalization controls are not connected in this preview.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), fontSize = 13.sp, lineHeight = 20.sp)
                             }
                             else -> {
-                                Text(
-                                    when (selectedSection) {
-                                        "Notifications" -> "Notification preferences will appear when push and email delivery are connected."
-                                        "Personalization" -> "Custom instructions and memory need persistent account storage before they can be saved or applied."
-                                        "Speech / Voice" -> "Voice selection and speech controls will appear when speech services are available."
-                                        "Data Controls" -> "Export and account deletion require authenticated data-management endpoints."
-                                        "Connected Apps" -> "Connected services will appear after secure provider integrations are implemented."
-                                        else -> "Security controls will appear when account authentication and session management are connected."
-                                    },
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                                    fontSize = 13.sp,
-                                    lineHeight = 20.sp
-                                )
-                                Spacer(Modifier.height(14.dp))
-                                Text("Not available in this preview", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
+                                Text("Chat export and account deletion will appear when authenticated data management is available.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), fontSize = 13.sp, lineHeight = 20.sp)
                             }
                         }
                         Spacer(Modifier.weight(1f))
                         Text("AURA · Preview", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f), fontSize = 11.sp)
                     }
-                }
-            }
-        }
-    }
-}
-@Composable
-private fun TopBar(
-    wide: Boolean,
-    onMenu: () -> Unit,
-    dark: Boolean,
-    onToggleTheme: () -> Unit,
-    onNewChat: () -> Unit
-) {
-    Row(
-        Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onMenu, modifier = Modifier.sizeIn(minWidth = 44.dp, minHeight = 44.dp)) {
-            Icon(Icons.Default.Menu, "Toggle sidebar")
-        }
-        Text("AURA", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
-        Spacer(Modifier.weight(1f))
-        IconButton(onClick = onToggleTheme) {
-            Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, "Toggle theme")
-        }
-        if (wide) IconButton(onClick = onNewChat) { Icon(Icons.Default.Add, "New chat") }
-    }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
-}
-
-@Composable
-private fun WelcomePanel(modifier: Modifier, onPrompt: (String) -> Unit) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Box(Modifier.size(54.dp).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.SmartToy, null, Modifier.size(28.dp))
-        }
-        Spacer(Modifier.height(22.dp))
-        Text("What can I help with?", fontSize = 30.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(9.dp))
-        Text("A quiet space for your thoughts, questions and conversations.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontSize = 14.sp, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(28.dp))
-        val prompts = listOf("Help me plan a new app", "Explain a difficult topic simply", "Write and review some code", "Summarise a long document")
-        prompts.forEach { prompt ->
-            Surface(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { onPrompt(prompt) },
-                shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
-            ) {
-                Text(prompt, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp), fontSize = 14.sp)
-            }
-        }
-    }
-}
-
-@Composable
-private fun MessageRow(message: ChatMessage, dark: Boolean) {
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = if (message.fromUser) Alignment.End else Alignment.Start) {
-        if (message.fromUser) {
-            Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = RoundedCornerShape(22.dp), modifier = Modifier.widthIn(max = 620.dp)) {
-                Text(message.text, Modifier.padding(horizontal = 17.dp, vertical = 13.dp), fontSize = 15.sp, lineHeight = 23.sp)
-            }
-        } else {
-            Row(Modifier.widthIn(max = 720.dp), verticalAlignment = Alignment.Top) {
-                Box(Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.SmartToy, null, Modifier.size(16.dp))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("AURA", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    Spacer(Modifier.height(7.dp))
-                    Text(message.text, fontSize = 15.sp, lineHeight = 24.sp)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        val clipboard = LocalClipboardManager.current
-                        IconButton(onClick = { clipboard.setText(AnnotatedString(message.text)) }) { Icon(Icons.Default.ContentCopy, "Copy response", Modifier.size(17.dp)) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Composer(value: String, onValueChange: (String) -> Unit, onSend: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.imePadding().navigationBarsPadding().padding(horizontal = 14.dp),
-        shape = RoundedCornerShape(26.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.75f)),
-        shadowElevation = 2.dp
-    ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 32.dp, max = 140.dp).padding(horizontal = 5.dp, vertical = 5.dp),
-                textStyle = LocalTextStyle.current.copy(color = MaterialTheme.colorScheme.onSurface, fontSize = 15.sp, lineHeight = 22.sp),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.onSurface),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onSend() }),
-                decorationBox = { inner ->
-                    Box {
-                        if (value.isEmpty()) Text("Message AURA", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 15.sp)
-                        inner()
-                    }
-                }
-            )
-            Spacer(Modifier.height(7.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Your messages stay in this chat", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 12.sp)
-                Spacer(Modifier.weight(1f))
-                FilledIconButton(onClick = onSend, enabled = value.isNotBlank(), modifier = Modifier.size(36.dp), shape = CircleShape) {
-                    Icon(Icons.Default.Send, "Send message", Modifier.size(17.dp))
                 }
             }
         }
