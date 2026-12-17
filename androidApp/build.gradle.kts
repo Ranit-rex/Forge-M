@@ -61,4 +61,6 @@ android {
 dependencies {
     implementation(project(":shared"))
     implementation("androidx.activity:activity-compose:1.12.0")
+    implementation("androidx.compose.runtime:runtime:1.13.0")
+    implementation("androidx.compose.ui:ui:1.13.0")
 }
