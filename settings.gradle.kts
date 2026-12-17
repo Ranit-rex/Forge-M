@@ -12,5 +12,6 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "ForgeM"
-include(":app")
+rootProject.name = "AURA"
+include(":shared", ":androidApp")
+project(":shared").projectDir = file("app")
