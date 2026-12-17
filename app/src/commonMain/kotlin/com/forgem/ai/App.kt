@@ -96,7 +96,7 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
     var searchOpen by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     var modelMenu by remember { mutableStateOf(false) }
-    var selectedModel by remember { mutableStateOf("Choose a model") }
+    var selectedModel by remember { mutableStateOf("Choose local model") }
     var threadMenu by remember { mutableIntStateOf(-1) }
     var renameTarget by remember { mutableIntStateOf(-1) }
     var renameText by remember { mutableStateOf("") }
@@ -272,8 +272,8 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                         FilterChip(selected = dark, onClick = { if (!dark) onToggleTheme() }, label = { Text("Dark") })
                     }
                     Text("Model", fontWeight = FontWeight.SemiBold)
-                    Text("Provider and local model connections will be configured in the next build.")
-                    Text("Chat history is currently held in app memory and is not synced or persisted yet.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), fontSize = 12.sp)
+                    Text("On-device model downloads and the llama.cpp inference bridge are the next implementation step.")
+                    Text("Chat history is currently held in app memory. Persistent local history is still to be added.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), fontSize = 12.sp)
                 }
             },
             confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Done") } }
@@ -304,7 +304,7 @@ private fun SidePanel(
                 Icon(Icons.Default.SmartToy, null, tint = MaterialTheme.colorScheme.background, modifier = Modifier.size(19.dp))
             }
             Spacer(Modifier.width(10.dp))
-            Text("Forge AI", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text("AURA", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
             IconButton(onClick = onSearchOpen) { Icon(Icons.Default.Search, "Search chats") }
         }
@@ -356,7 +356,7 @@ private fun TopBar(
     ) {
         if (!wide) {
             IconButton(onClick = onMenu) { Icon(Icons.Default.Menu, "Open menu") }
-            Text("Forge AI", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+            Text("AURA", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
         } else {
             Text("New conversation", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), fontSize = 14.sp)
         }
@@ -366,7 +366,7 @@ private fun TopBar(
                 Text(selectedModel, fontSize = 13.sp); Text("  ▾", fontSize = 12.sp)
             }
             DropdownMenu(expanded = modelMenu, onDismissRequest = { onModelMenu(false) }) {
-                listOf("Local model", "OpenAI compatible", "Anthropic compatible", "Google Gemini").forEach {
+                listOf("Qwen · local", "Download models", "Manage local models").forEach {
                     DropdownMenuItem(text = { Text(it) }, onClick = { onModelSelected(it) })
                 }
             }
@@ -418,7 +418,7 @@ private fun MessageRow(message: ChatMessage, dark: Boolean) {
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Forge AI", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text("AURA", fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
                     Spacer(Modifier.height(7.dp))
                     Text(message.text, fontSize = 15.sp, lineHeight = 24.sp)
                     Spacer(Modifier.height(8.dp))
@@ -452,7 +452,7 @@ private fun Composer(value: String, onValueChange: (String) -> Unit, onSend: () 
                 keyboardActions = KeyboardActions(onSend = { onSend() }),
                 decorationBox = { inner ->
                     Box {
-                        if (value.isEmpty()) Text("Message Forge AI", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 15.sp)
+                        if (value.isEmpty()) Text("Message AURA", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 15.sp)
                         inner()
                     }
                 }
