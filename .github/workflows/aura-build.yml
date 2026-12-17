@@ -34,6 +34,9 @@ jobs:
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" "platform-tools" "platforms;android-37.2" "build-tools;37.0.0"
+          if [ -L "$SDK_ROOT/platforms/android-37" ]; then
+            rm "$SDK_ROOT/platforms/android-37"
+          fi
           if [ ! -e "$SDK_ROOT/platforms/android-37" ]; then
             ln -s "$SDK_ROOT/platforms/android-37.2" "$SDK_ROOT/platforms/android-37"
           fi
