@@ -16,8 +16,8 @@ AURA is currently a chat-interface-only product. Do not add AI provider calls, n
 - applicationId `com.forgem.ai`
 - JDK 17
 - Gradle 9.8.1
-- Keep the CastDoo/StreamForge Play upload keystore for every release build. Never generate a new signing key.
-- Build APK and AAB in the same workflow run, signed with the same upload key.
+- For current AURA preview builds, use temporary debug signing only; do not reuse CastDoo/StreamForge signing credentials. A real Play upload key will be configured separately when the user requests a Play release.
+- Build APK and AAB in the same workflow run. Upload raw artifacts; do not create GitHub Releases.
 - Upload APK and AAB as raw artifacts with archive packaging disabled. Do not create GitHub Releases.
 
 ## Design direction
@@ -28,3 +28,7 @@ Every visible control must work. Archive/unarchive, rename, delete, search, new 
 
 ## Versioning
 Read versionName and versionCode from `version.properties`. Increase versionCode for every Play upload.
+
+
+## Full ChatGPT-style screen map
+Follow `DESIGN_SYSTEM.md` for the complete screen-by-screen layout, navigation, settings information architecture, accessibility, and phase gates. Implement only real actions. Hide unavailable destinations and controls rather than presenting decorative or fake functionality. In particular, no model selector, public share, temporary chat, attachment, voice, GPT directory, memory, connected-app or account-deletion controls until their backing feature exists.
