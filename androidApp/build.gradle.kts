@@ -20,7 +20,11 @@ val playStoreKeyPassword = providers.gradleProperty("playStoreKeyPassword").orNu
 
 android {
     namespace = "com.forgem.ai"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = "com.forgem.ai"
