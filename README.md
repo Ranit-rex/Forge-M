@@ -62,3 +62,8 @@ gradle :shared:wasmJsBrowserDistribution
 - `androidApp/` is the native Android application module.
 - Shared chat screens, theme and navigation live in `app/src/commonMain`.
 - Android entry point lives in `androidApp/src/main`.
+
+
+## CI output
+
+See the **AURA Android + Web** workflow in GitHub Actions. The workflow first compiles the Android preview and shared website, then builds the signed release APK and AAB together when the shared CastDoo signing secrets are available. Android outputs are raw, non-archived artifacts; no GitHub Release is created.
