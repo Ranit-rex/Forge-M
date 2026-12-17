@@ -1,12 +1,20 @@
 plugins {
-    id("com.android.application")
     id("org.jetbrains.kotlin.multiplatform")
-    id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.compose")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.android.kotlin.multiplatform.library")
 }
 
 kotlin {
-    androidTarget()
+    android {
+        namespace = "com.forgem.shared"
+        compileSdk = 37
+        minSdk = 26
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        }
+    }
+
     wasmJs {
         browser()
         binaries.executable()
@@ -20,21 +28,5 @@ kotlin {
             implementation(compose.ui)
             implementation(compose.materialIconsExtended)
         }
-        androidMain.dependencies {
-            implementation("androidx.activity:activity-compose:1.12.0")
-        }
-    }
-}
-
-android {
-    namespace = "com.forgem.ai"
-    compileSdk = 36
-
-    defaultConfig {
-        applicationId = "com.forgem.ai"
-        minSdk = 26
-        targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
     }
 }
