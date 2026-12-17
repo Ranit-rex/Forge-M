@@ -1,4 +1,4 @@
-package com.forgem.ai
+package com.forgem.ai.shared
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 private data class ChatMessage(val id: Int, val text: String, val fromUser: Boolean)
-private data class ChatThread(val id: Int, val title: String, val preview: String, val messages: List<ChatMessage> = emptyList())
+private data class ChatThread(val id: Int, val title: String, val preview: String, val messages: List<ChatMessage> = emptyList(), val archived: Boolean = false)
 
 private val darkBg = Color(0xFF000000)
 private val darkPanel = Color(0xFF181818)
@@ -84,19 +84,12 @@ fun ForgeApp() {
 
 @Composable
 private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
-    val threads = remember {
-        mutableStateListOf(
-            ChatThread(1, "Ideas for a new app", "Product ideas and MVP planning", listOf(ChatMessage(1, "Help me plan a new app.", true), ChatMessage(2, "Start by defining the user problem, the smallest useful feature set, and how you will validate demand.", false))),
-            ChatThread(2, "Explain neural networks", "A beginner friendly explanation", listOf(ChatMessage(1, "Explain neural networks simply.", true), ChatMessage(2, "A neural network is a model that learns patterns from examples by adjusting connected numerical weights.", false))),
-            ChatThread(3, "Write a Kotlin function", "Help with a small code task", listOf(ChatMessage(1, "Can you help me with Kotlin?", true), ChatMessage(2, "Describe the function you need and the input and output types.", false)))
-        )
-    }
+    val threads = remember { mutableStateListOf<ChatThread>() }
     var activeThread by remember { mutableIntStateOf(0) }
     var drawerOpen by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
-    var modelMenu by remember { mutableStateOf(false) }
-    var selectedModel by remember { mutableStateOf("Choose local model") }
+    var showArchived by remember { mutableStateOf(false) }
     var threadMenu by remember { mutableIntStateOf(-1) }
     var renameTarget by remember { mutableIntStateOf(-1) }
     var renameText by remember { mutableStateOf("") }
@@ -117,9 +110,7 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
         val value = draft.trim()
         if (value.isNotEmpty()) {
             val userMessage = ChatMessage((messages.maxOfOrNull { it.id } ?: 0) + 1, value, true)
-            val assistantMessage = ChatMessage(userMessage.id + 1, "Connect an AI model in Settings to start generating responses. Your message is saved in this conversation; no AI request has been sent yet.", false)
             messages.add(userMessage)
-            messages.add(assistantMessage)
             draft = ""
             if (activeThread == 0) {
                 val id = (threads.maxOfOrNull { it.id } ?: 0) + 1
@@ -148,18 +139,16 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                     onNewChat = ::newChat,
                     onSelectThread = { id -> activeThread = id; messages.clear(); threads.firstOrNull { it.id == id }?.messages?.let { messages.addAll(it) } },
                     onThreadMenu = { threadMenu = it },
-                    onSettings = { showSettings = true }
+                    onSettings = { showSettings = true },
+                    showArchived = showArchived,
+                    onToggleArchived = { showArchived = !showArchived }
                 )
             }
 
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 TopBar(
                     wide = wide,
-                    selectedModel = selectedModel,
-                    modelMenu = modelMenu,
                     onMenu = { drawerOpen = true },
-                    onModelMenu = { modelMenu = it },
-                    onModelSelected = { selectedModel = it; modelMenu = false },
                     dark = dark,
                     onToggleTheme = onToggleTheme,
                     onNewChat = ::newChat
@@ -190,7 +179,7 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    "AI can make mistakes. Check important information.",
+                    "Chat preview · AI responses will be added in a later update.",
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp, top = 3.dp),
                     color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
                     fontSize = 11.sp,
@@ -213,6 +202,8 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                     onSelectThread = { id -> activeThread = id; messages.clear(); threads.firstOrNull { it.id == id }?.messages?.let { messages.addAll(it) }; drawerOpen = false },
                     onThreadMenu = { threadMenu = it },
                     onSettings = { showSettings = true; drawerOpen = false },
+                    showArchived = showArchived,
+                    onToggleArchived = { showArchived = !showArchived },
                     modifier = Modifier.fillMaxHeight().width(292.dp)
                 )
                 Spacer(Modifier.fillMaxSize().clickable { drawerOpen = false })
@@ -231,8 +222,13 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                         Row(Modifier.fillMaxWidth().clickable { renameTarget = thread.id; renameText = thread.title; threadMenu = -1 }, verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(12.dp)); Text("Rename chat")
                         }
-                        Row(Modifier.fillMaxWidth().clickable { threads.removeAll { it.id == thread.id }; threadMenu = -1 }, verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Archive, null, Modifier.size(18.dp)); Spacer(Modifier.width(12.dp)); Text("Archive chat")
+                        Row(Modifier.fillMaxWidth().clickable {
+                            val index = threads.indexOfFirst { it.id == thread.id }
+                            if (index >= 0) threads[index] = threads[index].copy(archived = !thread.archived)
+                            if (activeThread == thread.id) newChat()
+                            threadMenu = -1
+                        }, verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Archive, null, Modifier.size(18.dp)); Spacer(Modifier.width(12.dp)); Text(if (thread.archived) "Unarchive chat" else "Archive chat")
                         }
                         Row(Modifier.fillMaxWidth().clickable { threads.removeAll { it.id == thread.id }; if (activeThread == thread.id) newChat(); threadMenu = -1 }, verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Default.Delete, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error); Spacer(Modifier.width(12.dp)); Text("Delete chat", color = MaterialTheme.colorScheme.error)
@@ -271,9 +267,8 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                         FilterChip(selected = !dark, onClick = { if (dark) onToggleTheme() }, label = { Text("Light") })
                         FilterChip(selected = dark, onClick = { if (!dark) onToggleTheme() }, label = { Text("Dark") })
                     }
-                    Text("Model", fontWeight = FontWeight.SemiBold)
-                    Text("On-device model downloads and the llama.cpp inference bridge are the next implementation step.")
-                    Text("Chat history is currently held in app memory. Persistent local history is still to be added.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), fontSize = 12.sp)
+                    Text("AURA is currently in chat UI preview. Cloud AI and native AI will be connected in a later update.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), fontSize = 12.sp)
+                    Text("Conversation history is kept for this app session only in this build.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), fontSize = 12.sp)
                 }
             },
             confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Done") } }
@@ -294,6 +289,8 @@ private fun SidePanel(
     onSelectThread: (Int) -> Unit,
     onThreadMenu: (Int) -> Unit,
     onSettings: () -> Unit,
+    showArchived: Boolean,
+    onToggleArchived: () -> Unit,
     modifier: Modifier = Modifier.width(272.dp)
 ) {
     Column(
@@ -316,9 +313,15 @@ private fun SidePanel(
             Spacer(Modifier.height(10.dp))
             OutlinedTextField(value = searchText, onValueChange = onSearchChange, modifier = Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search chats") })
         }
-        Text("RECENTS", modifier = Modifier.padding(start = 8.dp, top = 24.dp, bottom = 8.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+        Row(Modifier.fillMaxWidth().padding(start = 8.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (showArchived) "ARCHIVED" else "RECENTS", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp)
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onToggleArchived, contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)) {
+                Text(if (showArchived) "Recent" else "Archived", fontSize = 11.sp)
+            }
+        }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            itemsIndexed(threads.filter { it.title.contains(searchText, ignoreCase = true) || it.preview.contains(searchText, ignoreCase = true) }, key = { _, it -> it.id }) { _, thread ->
+            itemsIndexed(threads.filter { it.archived == showArchived && (it.title.contains(searchText, ignoreCase = true) || it.preview.contains(searchText, ignoreCase = true)) }, key = { _, it -> it.id }) { _, thread ->
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                         .background(if (thread.id == activeThread) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
@@ -341,11 +344,7 @@ private fun SidePanel(
 @Composable
 private fun TopBar(
     wide: Boolean,
-    selectedModel: String,
-    modelMenu: Boolean,
     onMenu: () -> Unit,
-    onModelMenu: (Boolean) -> Unit,
-    onModelSelected: (String) -> Unit,
     dark: Boolean,
     onToggleTheme: () -> Unit,
     onNewChat: () -> Unit
@@ -361,16 +360,6 @@ private fun TopBar(
             Text("New conversation", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), fontSize = 14.sp)
         }
         Spacer(Modifier.weight(1f))
-        Box {
-            TextButton(onClick = { onModelMenu(true) }) {
-                Text(selectedModel, fontSize = 13.sp); Text("  ▾", fontSize = 12.sp)
-            }
-            DropdownMenu(expanded = modelMenu, onDismissRequest = { onModelMenu(false) }) {
-                listOf("Qwen · local", "Download models", "Manage local models").forEach {
-                    DropdownMenuItem(text = { Text(it) }, onClick = { onModelSelected(it) })
-                }
-            }
-        }
         IconButton(onClick = onToggleTheme) {
             Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, "Toggle theme")
         }
@@ -388,7 +377,7 @@ private fun WelcomePanel(modifier: Modifier, onPrompt: (String) -> Unit) {
         Spacer(Modifier.height(22.dp))
         Text("What can I help with?", fontSize = 27.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
         Spacer(Modifier.height(9.dp))
-        Text("Ask anything, explore an idea, or work through a problem.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontSize = 14.sp, textAlign = TextAlign.Center)
+        Text("A quiet space for your thoughts, questions and conversations.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontSize = 14.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(28.dp))
         val prompts = listOf("Help me plan a new app", "Explain a difficult topic simply", "Write and review some code", "Summarise a long document")
         prompts.forEach { prompt ->
