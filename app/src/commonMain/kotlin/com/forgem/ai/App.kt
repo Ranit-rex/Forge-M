@@ -26,7 +26,7 @@ import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material.icons.filled.Sun
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
@@ -367,7 +367,7 @@ private fun TopBar(
             }
         }
         IconButton(onClick = onToggleTheme) {
-            Icon(if (dark) Icons.Default.Sun else Icons.Default.DarkMode, "Toggle theme")
+            Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, "Toggle theme")
         }
         if (wide) IconButton(onClick = onNewChat) { Icon(Icons.Default.Add, "New chat") }
     }
