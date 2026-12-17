@@ -15,7 +15,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Archive
-import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -24,12 +23,13 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,7 +43,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 private data class ChatMessage(val id: Int, val text: String, val fromUser: Boolean)
-private data class ChatThread(val id: Int, val title: String, val preview: String)
+private data class ChatThread(val id: Int, val title: String, val preview: String, val messages: List<ChatMessage> = emptyList())
 
 private val darkBg = Color(0xFF000000)
 private val darkPanel = Color(0xFF181818)
@@ -86,9 +86,9 @@ fun ForgeApp() {
 private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
     val threads = remember {
         mutableStateListOf(
-            ChatThread(1, "Ideas for a new app", "Product ideas and MVP planning"),
-            ChatThread(2, "Explain neural networks", "A beginner friendly explanation"),
-            ChatThread(3, "Write a Kotlin function", "Help with a small code task")
+            ChatThread(1, "Ideas for a new app", "Product ideas and MVP planning", listOf(ChatMessage(1, "Help me plan a new app.", true), ChatMessage(2, "Start by defining the user problem, the smallest useful feature set, and how you will validate demand.", false))),
+            ChatThread(2, "Explain neural networks", "A beginner friendly explanation", listOf(ChatMessage(1, "Explain neural networks simply.", true), ChatMessage(2, "A neural network is a model that learns patterns from examples by adjusting connected numerical weights.", false))),
+            ChatThread(3, "Write a Kotlin function", "Help with a small code task", listOf(ChatMessage(1, "Can you help me with Kotlin?", true), ChatMessage(2, "Describe the function you need and the input and output types.", false)))
         )
     }
     var activeThread by remember { mutableIntStateOf(0) }
@@ -116,14 +116,19 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
     fun sendMessage() {
         val value = draft.trim()
         if (value.isNotEmpty()) {
-            messages.add(ChatMessage(messages.size + 1, value, true))
+            val userMessage = ChatMessage((messages.maxOfOrNull { it.id } ?: 0) + 1, value, true)
+            val assistantMessage = ChatMessage(userMessage.id + 1, "Connect an AI model in Settings to start generating responses. Your message is saved in this conversation; no AI request has been sent yet.", false)
+            messages.add(userMessage)
+            messages.add(assistantMessage)
             draft = ""
             if (activeThread == 0) {
                 val id = (threads.maxOfOrNull { it.id } ?: 0) + 1
-                threads.add(0, ChatThread(id, value.take(34), value))
+                threads.add(0, ChatThread(id, value.take(34), value, messages.toList()))
                 activeThread = id
+            } else {
+                val index = threads.indexOfFirst { it.id == activeThread }
+                if (index >= 0) threads[index] = threads[index].copy(preview = value, messages = messages.toList())
             }
-            messages.add(ChatMessage(messages.size + 1, "Connect an AI model in Settings to start generating responses. Your message is ready; no request has been sent yet.", false))
             scope.launch { listState.animateScrollToItem(messages.lastIndex) }
         }
     }
@@ -141,7 +146,7 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                     onSearchOpen = { searchOpen = !searchOpen; searchText = "" },
                     onSearchChange = { searchText = it },
                     onNewChat = ::newChat,
-                    onSelectThread = { activeThread = it; messages.clear() },
+                    onSelectThread = { id -> activeThread = id; messages.clear(); threads.firstOrNull { it.id == id }?.messages?.let { messages.addAll(it) } },
                     onThreadMenu = { threadMenu = it },
                     onSettings = { showSettings = true }
                 )
@@ -205,7 +210,7 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                     onSearchOpen = { searchOpen = !searchOpen; searchText = "" },
                     onSearchChange = { searchText = it },
                     onNewChat = ::newChat,
-                    onSelectThread = { activeThread = it; messages.clear(); drawerOpen = false },
+                    onSelectThread = { id -> activeThread = id; messages.clear(); threads.firstOrNull { it.id == id }?.messages?.let { messages.addAll(it) }; drawerOpen = false },
                     onThreadMenu = { threadMenu = it },
                     onSettings = { showSettings = true; drawerOpen = false },
                     modifier = Modifier.fillMaxHeight().width(292.dp)
@@ -418,8 +423,8 @@ private fun MessageRow(message: ChatMessage, dark: Boolean) {
                     Text(message.text, fontSize = 15.sp, lineHeight = 24.sp)
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        IconButton(onClick = {}) { Icon(Icons.Default.ContentCopy, "Copy response", Modifier.size(17.dp)) }
-                        IconButton(onClick = {}) { Icon(Icons.Default.Share, "Share response", Modifier.size(17.dp)) }
+                        val clipboard = LocalClipboardManager.current
+                        IconButton(onClick = { clipboard.setText(AnnotatedString(message.text)) }) { Icon(Icons.Default.ContentCopy, "Copy response", Modifier.size(17.dp)) }
                     }
                 }
             }
@@ -454,8 +459,7 @@ private fun Composer(value: String, onValueChange: (String) -> Unit, onSend: () 
             )
             Spacer(Modifier.height(7.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = {}, modifier = Modifier.size(34.dp)) { Icon(Icons.Default.AttachFile, "Attach file", Modifier.size(19.dp)) }
-                Text("Add context", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 12.sp)
+                Text("Your messages stay in this chat", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 12.sp)
                 Spacer(Modifier.weight(1f))
                 FilledIconButton(onClick = onSend, enabled = value.isNotBlank(), modifier = Modifier.size(36.dp), shape = CircleShape) {
                     Icon(Icons.Default.Send, "Send message", Modifier.size(17.dp))
