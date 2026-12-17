@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.SmartToy
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.DarkMode
@@ -91,6 +92,7 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
     var searchOpen by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     var showArchived by remember { mutableStateOf(false) }
+    var settingsSection by remember { mutableStateOf("General") }
     var threadMenu by remember { mutableIntStateOf(-1) }
     var renameTarget by remember { mutableIntStateOf(-1) }
     var renameText by remember { mutableStateOf("") }
@@ -140,7 +142,7 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                     onNewChat = ::newChat,
                     onSelectThread = { id -> activeThread = id; messages.clear(); threads.firstOrNull { it.id == id }?.messages?.let { messages.addAll(it) } },
                     onThreadMenu = { threadMenu = it },
-                    onSettings = { showSettings = true },
+                    onSettings = { settingsSection = "General"; showSettings = true },
                     showArchived = showArchived,
                     onToggleArchived = { showArchived = !showArchived }
                 )
@@ -208,7 +210,7 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
                     onNewChat = ::newChat,
                     onSelectThread = { id -> activeThread = id; messages.clear(); threads.firstOrNull { it.id == id }?.messages?.let { messages.addAll(it) }; drawerOpen = false },
                     onThreadMenu = { threadMenu = it },
-                    onSettings = { showSettings = true; drawerOpen = false },
+                    onSettings = { settingsSection = "General"; showSettings = true; drawerOpen = false },
                     showArchived = showArchived,
                     onToggleArchived = { showArchived = !showArchived },
                     modifier = Modifier.fillMaxHeight().width(280.dp)
@@ -268,14 +270,32 @@ private fun ChatHome(dark: Boolean, onToggleTheme: () -> Unit) {
             onDismissRequest = { showSettings = false },
             title = { Text("Settings") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("Appearance", fontWeight = FontWeight.SemiBold)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !dark, onClick = { if (dark) onToggleTheme() }, label = { Text("Light") })
-                        FilterChip(selected = dark, onClick = { if (!dark) onToggleTheme() }, label = { Text("Dark") })
+                val sections = listOf("General", "Notifications", "Personalization", "Speech / Voice", "Data Controls", "Connected Apps", "Security")
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        sections.take(4).forEach { section ->
+                            FilterChip(selected = settingsSection == section, onClick = { settingsSection = section }, label = { Text(section, fontSize = 10.sp) })
+                        }
                     }
-                    Text("AURA is currently in chat UI preview. Cloud AI and native AI will be connected in a later update.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), fontSize = 12.sp)
-                    Text("Conversation history is kept for this app session only in this build.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        sections.drop(4).forEach { section ->
+                            FilterChip(selected = settingsSection == section, onClick = { settingsSection = section }, label = { Text(section, fontSize = 10.sp) })
+                        }
+                    }
+                    HorizontalDivider()
+                    if (settingsSection == "General") {
+                        Text("Appearance", fontWeight = FontWeight.SemiBold)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = !dark, onClick = { if (dark) onToggleTheme() }, label = { Text("Light") })
+                            FilterChip(selected = dark, onClick = { if (!dark) onToggleTheme() }, label = { Text("Dark") })
+                        }
+                        Text("System theme and language options will be available with platform preferences and localization.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontSize = 12.sp)
+                        Text("Conversation history is currently kept for this app session only.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), fontSize = 12.sp)
+                    } else {
+                        Text(settingsSection, fontWeight = FontWeight.SemiBold)
+                        Text("This section will be enabled when its real account, storage or platform integration is connected. AURA will not show inactive switches as if they work.", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f), fontSize = 13.sp, lineHeight = 19.sp)
+                    }
+                    Text("AURA · Chat preview", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f), fontSize = 11.sp)
                 }
             },
             confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Done") } }
@@ -342,8 +362,28 @@ private fun SidePanel(
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
-        TextButton(onClick = onSettings, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(10.dp)) {
-            Icon(Icons.Default.Settings, null, Modifier.size(18.dp)); Spacer(Modifier.width(10.dp)); Text("Settings"); Spacer(Modifier.weight(1f))
+        var profileMenuOpen by remember { mutableStateOf(false) }
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { profileMenuOpen = true }
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(34.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface), contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Person, contentDescription = "AURA profile", tint = MaterialTheme.colorScheme.background, modifier = Modifier.size(19.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("AURA", fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text("Chat preview", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+            }
+            Icon(Icons.Default.MoreHoriz, contentDescription = "Profile menu")
+            DropdownMenu(expanded = profileMenuOpen, onDismissRequest = { profileMenuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Settings") },
+                    leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                    onClick = { profileMenuOpen = false; onSettings() }
+                )
+            }
         }
     }
 }
