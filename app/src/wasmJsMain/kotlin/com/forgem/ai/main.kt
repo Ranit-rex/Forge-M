@@ -1,4 +1,4 @@
-package com.forgem.ai
+package com.forgem.ai.shared
 
 import androidx.compose.ui.window.ComposeViewport
 import kotlinx.browser.document
